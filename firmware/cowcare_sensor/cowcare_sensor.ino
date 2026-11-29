@@ -28,6 +28,7 @@
 #include <LittleFS.h>
 #include <MD5Builder.h>
 #include <time.h>
+#include <esp_sntp.h>
 #include <math.h>
 #include "secrets.h"
 #include "root_ca.h"
@@ -85,7 +86,7 @@ const size_t CAM_BUF_HEAP  = 200UL * 1024UL;   // บอร์ดที่ไม
 const unsigned long readInterval   = 2000;   // อ่านเซ็นเซอร์ทุก 2 วินาที
 const unsigned long sampleInterval = 15000;  // บันทึก/ส่งทุก 15 วินาที
 const unsigned long HEARTBEAT_MS = 5UL * 60UL * 1000UL;  // รายงานสถานะกล่องทุก 5 นาที
-const char* FW_VERSION = "1.6.3";  // 1.6.3: กล้องถ่ายตามนาฬิกาคงที่ (เดิมรอบละ ~15.7 วิ = ภาพขาด ~5%) + พักกล้องเมื่อ server ตอบ 5xx/ไม่ตอบ + รอส่งภาพไม่เกิน 15 วิ, 1.6.2: ค่าเซ็นเซอร์ไม่รอตอนกล้องส่งภาพ (เข้าคิวแทน กล้องหลีกให้), 1.6.1: ส่งค่าตามนาฬิกาคงที่ทุก 15 วิ (เดิมรอบละ 16 วิ), 1.6.0: SHT40 I2C + watchdog, 1.5.0: รอบถ่ายภาพตั้งจากหน้าเว็บได้ (next_interval_sec)
+const char* FW_VERSION = "1.6.3";  // 1.6.3: ใช้เวลาหลังซิงก์ NTP ของรอบนี้เท่านั้น (หลังรีเซ็ตนาฬิกาคลาด) + กล้องถ่ายตามนาฬิกาคงที่ (เดิมรอบละ ~15.7 วิ = ภาพขาด ~5%) + พักกล้องเมื่อ server ตอบ 5xx/ไม่ตอบ + รอส่งภาพไม่เกิน 15 วิ, 1.6.2: ค่าเซ็นเซอร์ไม่รอตอนกล้องส่งภาพ (เข้าคิวแทน กล้องหลีกให้), 1.6.1: ส่งค่าตามนาฬิกาคงที่ทุก 15 วิ (เดิมรอบละ 16 วิ), 1.6.0: SHT40 I2C + watchdog, 1.5.0: รอบถ่ายภาพตั้งจากหน้าเว็บได้ (next_interval_sec)
 
 // Watchdog: งานไหนค้างเกินนี้ (loop หรือกล้อง) = รีบูต ต้องนานกว่างานที่ช้าที่สุด (รอคิวเน็ต 60 วิ + ส่งภาพ 30 วิ)
 const uint32_t WDT_TIMEOUT_S = 180;
@@ -534,11 +535,22 @@ int riskLevel(float thi) {  // 0 ปกติ, 1 เฝ้าระวัง, 2 
 // -----------------------------------------------------
 // เวลา
 // -----------------------------------------------------
+// ใช้เวลาได้เมื่อซิงก์ NTP สำเร็จแล้วในการเปิดเครื่องรอบนี้
+// เดิมดูแค่ "เวลา > ปี 2023": หลังรีเซ็ต (แฟลช/watchdog) นาฬิกาในชิปยังเดินต่อจากรอบก่อนแต่คลาดได้
+// (29 พ.ย. หลังแฟลช ภาพแรกและค่าเซ็นเซอร์ค่าแรกถูก server ปฏิเสธ time_in_future ค่านั้นหายไป)
+// ค่าที่วัดก่อนซิงก์เก็บใน pending แล้วแปลงเวลาย้อนหลังตอนซิงก์ได้ (flushPending)
+// สำรอง: ถ้า NTP ไม่สำเร็จเลยภายใน 3 นาที แต่นาฬิกาในชิปดูถูกต้อง ใช้นาฬิกาในชิปไปก่อน (ไม่ให้กล่องหยุดส่งเพราะเน็ตบล็อก NTP)
+volatile bool ntpSyncedThisBoot = false;
+const unsigned long NTP_FALLBACK_MS = 180000UL;
+void onNtpSync(struct timeval*) { ntpSyncedThisBoot = true; }
+
 bool timeSynced() {
-  return time(nullptr) > MIN_VALID_EPOCH;
+  if (time(nullptr) <= MIN_VALID_EPOCH) return false;
+  return ntpSyncedThisBoot || millis() > NTP_FALLBACK_MS;
 }
 
 void startNtp() {
+  sntp_set_time_sync_notification_cb(onNtpSync);
   configTime(0, 0, NTP_PRIMARY, NTP_SECONDARY);  // UTC, แสดงผลเป็นเวลาไทยที่เว็บ
   lastNtpSync = millis();
 }
