@@ -3,6 +3,7 @@
 // - POST /api/camera/snapshot: เก็บภาพเข้าคิว ตอบ 202 ไม่เรียก YOLO, Storage ล้ม = 503 + บันทึก busy
 // - processQueued: ตัดสินโหมดเก็บทุกภาพจากเวลาที่ได้รับ, telemetry ใช้เวลาถ่าย, end_to_end รวมเวลารอคิว
 // - worker (runBatch): ทำตามลำดับเวลา ลบเมื่อเสร็จ, พลาด = ลองใหม่โดยไม่ข้ามภาพ, พลาด 3 ครั้ง = ย้ายไป pending-failed/
+// - worker 2 ตัวพร้อมกัน: จองภาพก่อน ภาพละ 1 ครั้งเท่านั้น · ไฟล์ล็อกกันเปิดซ้ำบนเครื่องเดียว · คืนภาพที่ค้างใน processing/
 // ฐานข้อมูล / Storage / YOLO จำลองทั้งหมด (ไม่ต่อของจริง)
 const assert = require('assert')
 const path = require('path')
@@ -60,13 +61,13 @@ const storage = {
             }),
             download: async (p) => files.has(p) ? { data: new Blob([files.get(p)]), error: null } : { data: null, error: { message: 'not found' } },
             remove: async (ps) => { ps.forEach(p => files.delete(p)); return { error: null } },
-            move: async (a, b) => { files.set(b, files.get(a)); files.delete(a); return { error: null } }
+            move: async (a, b) => { if (!files.has(a)) return { error: { message: 'Object not found' } }; files.set(b, files.get(a)); files.delete(a); return { error: null } }
         })
     }
 }
 const queue = require('../app/services/visionQueue')
 queue._setClient(storage)
-const { runBatch, MAX_ATTEMPTS } = require('./local_vision_worker')
+const { runBatch, acquireLock, releaseLock, MAX_ATTEMPTS } = require('./local_vision_worker')
 
 ;(async () => {
     // ---- ชื่อไฟล์คิว ----
@@ -156,6 +157,37 @@ const { runBatch, MAX_ATTEMPTS } = require('./local_vision_worker')
         assert.ok([...files.keys()].some(k => k.startsWith('pending-failed/')), 'moved to failed')
         assert.strictEqual((await queue.listPending()).length, 0)
         assert.strictEqual(calls, MAX_ATTEMPTS + 1)
+
+        // ---- worker 2 ตัวพร้อมกัน (29 พ.ย. เผลอเปิดซ้อน ภาพเดียวได้ 2 แถว): ภาพละ 1 ครั้ง ----
+        for (let i = 0; i < 6; i++) await shot(now - 60 + i)
+        const seen = []
+        const slow = async (m) => { seen.push(m.name); await new Promise(r => setTimeout(r, 5)) }
+        const [a, b] = await Promise.all([
+            runBatch({ queue, processQueued: slow, attempts: new Map(), log: () => {} }),
+            runBatch({ queue, processQueued: slow, attempts: new Map(), log: () => {} })
+        ])
+        assert.strictEqual(a.done + b.done, 6, `processed ${a.done}+${b.done}`)
+        assert.strictEqual(new Set(seen).size, seen.length, 'no image processed twice')
+        assert.ok(a.skipped + b.skipped >= 6 - 0, 'other worker skipped claimed images')
+        assert.strictEqual([...files.keys()].filter(k => k.startsWith('pending/') || k.startsWith('processing/')).length, 0)
+
+        // ภาพค้างใน processing/ (worker ตายกลางทาง): เก่ากว่า 10 นาทีถูกคืนเข้าคิว ภาพใหม่ไม่แตะ
+        const oldName = queue.queueName({ capturedAt: new Date(Date.now() - 3600e3), farmId: FARM, deviceId: DEV, receivedAt: new Date(Date.now() - 3600e3) })
+        const newName = queue.queueName({ capturedAt: new Date(), farmId: FARM, deviceId: DEV, receivedAt: new Date() })
+        files.set(`processing/${oldName}`, JPEG); files.set(`processing/${newName}`, JPEG)
+        assert.strictEqual(await queue.recoverStale(), 1)
+        assert.ok(files.has(`pending/${oldName}`) && files.has(`processing/${newName}`))
+        files.delete(`pending/${oldName}`); files.delete(`processing/${newName}`)
+
+        // ไฟล์ล็อก: PID ที่ยังมีชีวิต = ไม่ให้เปิดซ้ำ, PID ที่ตายแล้ว = เปิดได้
+        const os = require('os'), fsx = require('fs')
+        const lock = path.join(os.tmpdir(), `cowcare_test_lock_${process.pid}`)
+        fsx.writeFileSync(lock, String(process.ppid))  // process แม่ยังมีชีวิต
+        assert.strictEqual(acquireLock(lock), process.ppid)
+        fsx.writeFileSync(lock, '999999')               // PID ที่ไม่มีอยู่
+        assert.strictEqual(acquireLock(lock), 0)
+        assert.strictEqual(fsx.readFileSync(lock, 'utf8'), String(process.pid))
+        releaseLock(lock); assert.ok(!fsx.existsSync(lock))
 
         // ไม่ได้ตั้ง VISION_MODE = แบบเดิม (YOLO บน server)
         process.env.VISION_MODE = ''

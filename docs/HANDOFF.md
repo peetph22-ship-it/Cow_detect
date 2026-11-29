@@ -83,7 +83,8 @@
   - `hardware_report.js` เดิมนับรีบูตได้ 3 (รีบูตติดกันที่ heartbeat แรกส่งตอน uptime 9 วิเท่ากัน นับไม่ได้) แก้แล้วใน branch `fix/hardware-report-reboots`
   - **ทดสอบรอบ 60 วิ (28 พ.ย. 13:00–17:48) ก็ไม่ผ่าน:** ภาพเข้า 243/292 (83%), 502 + กล่องรีบูต 7 ครั้ง, Out of memory ซ้ำ → 512 MB ไม่พอสำหรับ YOLO26m ไม่ว่ารอบเท่าไร
   - ลองแล้วไม่ช่วย (วัดบน Docker Linux 0.5 CPU): `MALLOC_ARENA_MAX=2/1` (RAM สูงขึ้น), ปิด cache ของ sharp, เปิด memory arena ของ onnxruntime (ลด ~30 MB ไม่พอ) · ผู้ใช้ไม่มีงบอัปแพ็ก
-- **ทางแก้ (29 พ.ย.): YOLO บนโน้ตบุ๊ก `VISION_MODE=remote`** (branch `feat/remote-vision`, รอ merge):
+- **ทางแก้ (29 พ.ย.): YOLO บนโน้ตบุ๊ก `VISION_MODE=remote`** (merge แล้ว, ตั้ง env บน Render แล้ว 12:38, ภาพแรกผ่าน worker 12:38:59):
+  - 29 พ.ย. เผลอเปิด worker 2 ตัว (12:22 + 12:28) ภาพเดียวได้ telemetry 2 แถว (3 แถวเกิน ณ 12:41) → branch `fix/vision-worker-claim`: จองภาพก่อนทำ + ไฟล์ล็อกเครื่องละ 1 ตัว + ลบแถวซ้ำด้วย `migrations/20261129_remove_duplicate_telemetry.sql` (ผู้ใช้รัน)
   - Render เก็บภาพเข้าคิว `camera-samples/pending/` แล้วตอบ 202 · RAM ~100 MB (Linux 0.5 CPU, 300 ภาพ)
   - โน้ตบุ๊กรัน `caffeinate -i node backend_node/scripts/local_vision_worker.js` → `processSnapshot` ชุดเดิม (ผลเหมือนเดิม ไม่ต้องวัดความแม่นใหม่) · M2 4 thread 0.144 วิ/ภาพ, RAM ~414 MB (`bench_vision.js`)
   - ไม่แก้ firmware / ไม่มี migration / ไม่แก้หน้าเว็บ · ถอนกลับ = ลบ env `VISION_MODE` บน Render
@@ -138,7 +139,8 @@ git checkout main && git pull && git merge --no-edit feat/sht40-firmware && git 
 - [ ] ขอข้อมูลฟาร์มทาง LINE: รูปคอก, จุดปลั๊กไฟ, สัญญาณเน็ต, จำนวนวัว, เวลาให้อาหาร/รีดนม
 - [ ] จดราคาอุปกรณ์ทุกชิ้นที่ซื้อจริง (ทำตาราง BOM)
 - [ ] เช็กว่ากล้อง Dahua ใส่ microSD ได้ไหม (ไว้อัดวิดีโออ้างอิงวันที่ 7)
-- [ ] **merge `feat/remote-vision`** → Render → Environment เพิ่ม `VISION_MODE` = `remote` → บนโน้ตบุ๊ก `caffeinate -i node backend_node/scripts/local_vision_worker.js`
+- [x] merge `feat/remote-vision` + ตั้ง `VISION_MODE=remote` บน Render (29 พ.ย.)
+- [ ] ปิด worker ที่เปิดซ้อน (เหลือตัวเดียว) → merge `fix/vision-worker-claim` → รัน `migrations/20261129_remove_duplicate_telemetry.sql` ใน Supabase SQL Editor
 - [ ] (ครั้งแรก 27 พ.ย. ไม่ผ่าน: server Out of memory ดูด้านบน) ซ้อมใหม่หลังเปิดโหมด remote + worker: เปลี่ยนรอบกล้องเป็น **15 วิ** ในหน้า Devices แล้ว**ซ้อม 1–2 ชม.** (เปิดเก็บทุกภาพ) → รัน `rehearsal_report.js` + `hardware_report.js` · ผ่าน = ภาพครบ ≥ 95%, ประมวลผลมัธยฐาน ≤ ~12 วิ · ไม่ผ่าน → ใช้รอบ 30 วิ
 - [ ] ลบแถวตัวอย่าง 3 แถวใน `reference_2026-11-30.csv`
 

@@ -12,8 +12,12 @@
  * env: VISION_THREADS (ค่าเริ่มต้น 4 บนเครื่องนี้), WORKER_POLL_SEC (ค่าเริ่มต้น 5)
  * โน้ตบุ๊กปิด/เน็ตหลุด: ภาพรอในคิว เปิดใหม่แล้วทำต่อจากภาพเก่าสุด
  * ภาพที่ประมวลผลไม่สำเร็จ 3 ครั้งติด ย้ายไป pending-failed/ (คิวไม่ค้าง)
+ * กันประมวลผลซ้ำ: จองภาพ (ย้ายไป processing/) ก่อนทำ worker อื่นจองซ้ำไม่ได้
+ *   + เครื่องเดียวกันเปิดได้ทีละตัว (ไฟล์ล็อก) เปิดซ้ำจะบอกว่ามีตัวที่รันอยู่แล้วแล้วจบ
  */
 const path = require('path')
+const fs = require('fs')
+const os = require('os')
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true })
 if (!process.env.VISION_THREADS) process.env.VISION_THREADS = '4'
 
@@ -22,16 +26,33 @@ const POLL_MS = Math.max(1, Number(process.env.WORKER_POLL_SEC || 5)) * 1000
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 const bkk = (d) => new Date(d).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour12: false })
 
+// เครื่องเดียวรันได้ทีละตัว: ไฟล์ล็อกเก็บ PID ถ้า PID นั้นยังมีชีวิตอยู่ = มี worker รันอยู่แล้ว
+const LOCK_FILE = path.join(os.tmpdir(), 'cowcare_vision_worker.lock')
+const alive = (pid) => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
+const acquireLock = (file = LOCK_FILE) => {
+    try {
+        const pid = Number(fs.readFileSync(file, 'utf8'))
+        if (pid && pid !== process.pid && alive(pid)) return pid
+    } catch (e) { /* ไม่มีไฟล์ล็อก */ }
+    fs.writeFileSync(file, String(process.pid))
+    return 0
+}
+const releaseLock = (file = LOCK_FILE) => {
+    try { if (Number(fs.readFileSync(file, 'utf8')) === process.pid) fs.unlinkSync(file) } catch (e) { /* ไม่มีแล้ว */ }
+}
+
 /**
- * ทำคิวรอบเดียว (ภาพที่ list ได้ในรอบนี้) คืน { done, failed, retry, empty }
+ * ทำคิวรอบเดียว (ภาพที่ list ได้ในรอบนี้) คืน { done, failed, retry, skipped, empty }
+ * ทุกภาพต้องจอง (queue.claim) ก่อน ภาพที่ worker อื่นจองไปแล้วจะถูกข้าม (skipped)
  * deps: { queue: visionQueue, processQueued(meta, jpeg), attempts: Map, log, shouldStop() }
  */
 const runBatch = async ({ queue, processQueued, attempts, log = console.log, shouldStop = () => false, limit = 50 }) => {
     const items = await queue.listPending(limit)
-    const stats = { done: 0, failed: 0, retry: 0, empty: items.length === 0 }
+    const stats = { done: 0, failed: 0, retry: 0, skipped: 0, empty: items.length === 0 }
     for (const meta of items) {
         if (shouldStop()) break
         const t0 = Date.now()
+        if (!(await queue.claim(meta.name))) { stats.skipped++; continue }
         try {
             const jpeg = await queue.download(meta.name)
             await processQueued(meta, jpeg)
@@ -49,6 +70,7 @@ const runBatch = async ({ queue, processQueued, attempts, log = console.log, sho
                 stats.failed++
                 log(`[Worker] ✗ ${meta.name} ไม่สำเร็จ ${n} ครั้ง ย้ายไป ${queue.FAILED_PREFIX}/: ${err.message}`)
             } else {
+                try { await queue.release(meta.name) } catch (e) { log(`[Worker] คืน ${meta.name} เข้าคิวไม่สำเร็จ: ${e.message}`) }
                 stats.retry++
                 log(`[Worker] ! ${meta.name} ไม่สำเร็จ (ครั้งที่ ${n}) จะลองใหม่: ${err.message}`)
                 break  // ลองใหม่ตั้งแต่ภาพนี้ในรอบถัดไป (คงลำดับเวลา) ไม่ข้ามไปภาพใหม่กว่า
@@ -68,6 +90,17 @@ const main = async () => {
         console.error('ต้องมี DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY ใน backend_node/.env')
         process.exit(1)
     }
+    const other = acquireLock()
+    if (other) {
+        console.error(`[Worker] มี worker รันอยู่แล้วบนเครื่องนี้ (PID ${other}) ไม่เปิดซ้ำ เพื่อไม่ให้ประมวลผลภาพซ้ำ`)
+        console.error(`         ไปหยุดตัวเดิม (Ctrl+C ในหน้าต่างนั้น) หรือ: kill ${other}`)
+        process.exit(1)
+    }
+    process.on('exit', () => releaseLock())
+    try {
+        const n = await queue.recoverStale()
+        if (n) console.log(`[Worker] คืนภาพที่ค้างจากรอบก่อน ${n} ภาพเข้าคิว`)
+    } catch (err) { console.warn('[Worker] ตรวจภาพค้างไม่สำเร็จ:', err.message) }
     let stop = false
     const onSignal = () => { if (stop) process.exit(1); stop = true; console.log('\n[Worker] กำลังหยุดหลังภาพปัจจุบัน (กด Ctrl+C อีกครั้งเพื่อหยุดทันที)') }
     process.on('SIGINT', onSignal)
@@ -104,4 +137,4 @@ const main = async () => {
 
 if (require.main === module) main().catch(err => { console.error('[Worker] error:', err.stack || err.message); process.exit(1) })
 
-module.exports = { runBatch, MAX_ATTEMPTS }
+module.exports = { runBatch, acquireLock, releaseLock, MAX_ATTEMPTS }
