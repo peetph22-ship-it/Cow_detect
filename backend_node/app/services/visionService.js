@@ -9,6 +9,8 @@ const { ensureModel } = require('./modelStore')
 const IMGSZ = 480
 const MAX_PENDING = 2              // กำลังทำ 1 + รอ 1 (ภาพมาทุก 10 นาที (ค่าเริ่มต้นของเฟิร์มแวร์) ปกติไม่เกินนี้)
 const TIMEOUT_MS = Number(process.env.VISION_TIMEOUT_MS || 120000)
+// จำนวน thread ของ onnxruntime: Render 0.5 CPU ใช้ 1 · โน้ตบุ๊ก (local_vision_worker.js) ตั้งได้มากกว่าเพื่อให้เร็วขึ้น
+const THREADS = Math.max(1, Math.min(8, parseInt(process.env.VISION_THREADS || '1', 10) || 1))
 
 let worker = null
 let readyPromise = null
@@ -34,7 +36,7 @@ const resetWorker = (reason) => {
 const startWorker = () => {
     readyPromise = (async () => {
         const modelPath = await ensureModel()
-        const w = new Worker(path.join(__dirname, 'visionWorker.js'), { workerData: { modelPath, imgsz: IMGSZ } })
+        const w = new Worker(path.join(__dirname, 'visionWorker.js'), { workerData: { modelPath, imgsz: IMGSZ, threads: THREADS } })
         await new Promise((resolve, reject) => {
             const onMsg = (m) => {
                 if (m.type === 'ready') { w.off('message', onMsg); resolve() }

@@ -99,7 +99,7 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
  │    ├── คำนวณตัวชี้วัดความร้อนชุดเดียวกันทั้งระบบ (เฉลี่ยทุก 5 นาที ด้วย heatMetrics.js และ heatStress.js)
  │    ├── พยากรณ์ THI ล่วงหน้า 3 วัน (forecastService.js: Open-Meteo ECMWF + ปรับค่าเพี้ยนจากเซ็นเซอร์ฟาร์ม 3–14 วัน)
  │    ├── เปรียบเทียบอากาศในโรงเรือนกับภายนอกย้อนหลัง 72 ชม. ช่วงบ่าย 12:00–16:59 น. (outdoorWeather.js)
- │    ├── รันโมเดล YOLO26m ONNX (yolo26m_480.onnx) บน Worker Thread นับวัวแยก 4 ท่า (drinking / feeding / lying down / standing)
+ │    ├── รับภาพเข้าคิว (VISION_MODE=remote) → โน้ตบุ๊กรัน YOLO26m ONNX (yolo26m_480.onnx) ด้วย local_vision_worker.js นับวัวแยก 4 ท่า (drinking / feeding / lying down / standing) · Render 512 MB รัน YOLO เองไม่พอ
  │    ├── เก็บภาพตัวอย่างชั่วโมงละ 1 รูป พร้อมไฟล์ JSON ลง Supabase Storage (Private Bucket)
  │    └── เข้ารหัสรหัสผ่านกล้องด้วย AES-256-GCM (ไม่เก็บรหัสผ่านไว้ในลิงก์ RTSP)
  └── 🗄️ Cloud Database &amp; Storage (Supabase PostgreSQL &amp; Private Storage)
@@ -255,7 +255,12 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 <div class="sourceCode" id="cb1"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span> <span class="dt">&quot;serial_no&quot;</span><span class="fu">:</span> <span class="st">&quot;ESP32-S3-01&quot;</span><span class="fu">,</span> <span class="dt">&quot;recorded_at&quot;</span><span class="fu">:</span> <span class="dv">1764225600</span><span class="fu">,</span> <span class="dt">&quot;temperature_c&quot;</span><span class="fu">:</span> <span class="fl">29.6</span><span class="fu">,</span> <span class="dt">&quot;humidity_pct&quot;</span><span class="fu">:</span> <span class="fl">70.8</span> <span class="fu">}</span></span></code></pre></div>
 <p>server ตรวจช่วงค่า (−10..65 °C, 0..100 %RH, เวลาไม่เกิน 5 นาทีในอนาคตและไม่เก่ากว่า 30 วัน) → หากล่องจาก <code>serial_no</code> → บันทึก <code>tb_sensor_readings</code> พร้อม <code>id_farms</code> ของฟาร์มที่กล่องผูกอยู่ตอนวัด (ค่าซ้ำ <code>(id_devices, recorded_at)</code> ถูกข้าม) → <code>received_at</code> = เวลาที่ server ได้รับ</p></li>
 <li><p><strong>Heartbeat ทุก 5 นาที:</strong> <code>POST /api/sensors/heartbeat</code> → <code>tb_device_heartbeats</code> (รุ่นหัววัด, คิวค้าง, สัญญาณ, หน่วยความจำ, เหตุผลรีบูต) ใช้แยก "กล่องเงียบ" กับ "กล่องออนไลน์แต่เซ็นเซอร์ไม่ส่ง"</p></li>
-<li><p><strong>ภาพ:</strong> <code>POST /api/camera/snapshot</code> (JPEG ≤ 2 MB) → <code>tb_camera_frames</code> → YOLO บน worker (คิว 2 ภาพ เกินคิวตอบ "ยุ่ง" และข้ามภาพนั้น) → <code>cctv_behavior_telemetry</code> → ติดตามวัวเป้าหมาย → <code>tb_cow_behavior_observations</code> · โหมดเก็บทุกภาพเก็บภาพลง Storage ไว้ทำ dataset</p></li>
+<li><p><strong>ภาพ:</strong> <code>POST /api/camera/snapshot</code> (JPEG ≤ 2 MB) → <code>tb_camera_frames</code> → YOLO → <code>cctv_behavior_telemetry</code> → ติดตามวัวเป้าหมาย → <code>tb_cow_behavior_observations</code> · โหมดเก็บทุกภาพเก็บภาพลง Storage ไว้ทำ dataset</p>
+<ul>
+<li><strong>ใช้จริง: <code>VISION_MODE=remote</code></strong> (29 พ.ย.) server เก็บภาพเข้าคิว <code>camera-samples/pending/&lt;เวลาถ่าย&gt;_&lt;farm&gt;_&lt;device&gt;_&lt;เวลารับ ms&gt;.jpg</code> แล้วตอบ 202 (เก็บไม่ได้ = 503 กล่องข้ามภาพ) → โน้ตบุ๊กรัน <code>scripts/local_vision_worker.js</code> ดึงภาพเก่าสุดก่อน → <code>processSnapshot</code> ชุดเดียวกับ server → ลบออกจากคิว (พลาด 3 ครั้ง → <code>pending-failed/</code>)</li>
+<li>เหตุผล: Render แพ็ก 0.5 CPU / 512 MB รัน YOLO26m แล้ว Out of memory ซ้ำ (27–28 พ.ย. ทั้งรอบ 15 และ 60 วิ ภาพเข้า 45% / 83%) · โหมด remote: RAM ของ server ~100 MB (Linux 0.5 CPU, 300 ภาพ) · โน้ตบุ๊ก M2 4 thread 0.144 วิ/ภาพ, RAM ~414 MB (<code>bench_vision.js</code>)</li>
+<li>ไม่ตั้ง <code>VISION_MODE</code> = YOLO บน worker thread ของ server แบบเดิม (คิว 2 ภาพ เกินคิวตอบ "ยุ่ง" และข้ามภาพนั้น)</li>
+</ul></li>
 <li><p><strong>หน้าเว็บ:</strong> farm_detail ดึง <code>/api/Admin/farms/:id/latest</code> ทุก 15 วิ (หยุดเมื่อแท็บซ่อน) และผลกล้องทุก ~1 นาที</p></li>
 </ol>
 </section>
@@ -298,7 +303,7 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 <ul>
 <li>แก้ schema = ไฟล์ใน <code>backend_node/migrations/</code> แล้วรันเองใน Supabase SQL Editor (Claude ตรวจแบบอ่านอย่างเดียว)</li>
 <li>27 พ.ย. 2569 ลบ 6 ตารางที่ไม่มีโค้ดใช้: <code>tb_alerts</code>, <code>tb_ai_advices</code>, <code>tb_thi_forecasts</code>, <code>tb_behavior_logs</code>, <code>behavior_logs</code>, <code>tb_farmer_daily_actions</code> (migration <code>20261127_query_indexes_and_drop_unused.sql</code>)</li>
-<li>Storage: bucket <code>models</code> (ไฟล์ YOLO ~78 MB) และ <code>camera-samples</code> (ภาพตัวอย่าง/ภาพที่เก็บทุกภาพ) · แผนฟรี 1 GB → ดึงภาพลงเครื่องแล้วลบด้วย <code>download_collected.js</code> / <code>free_collected.js</code></li>
+<li>Storage: bucket <code>models</code> (ไฟล์ YOLO ~78 MB) และ <code>camera-samples</code> (ภาพตัวอย่าง/ภาพที่เก็บทุกภาพ/คิว <code>pending/</code> รอโน้ตบุ๊ก) · แผนฟรี 1 GB → ดึงภาพลงเครื่องแล้วลบด้วย <code>download_collected.js</code> / <code>free_collected.js</code></li>
 </ul>
 </section>
 <section id="s9">
@@ -335,7 +340,7 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 <td style="text-align: left;">กล่อง</td>
 <td style="text-align: center;"><code>POST</code></td>
 <td style="text-align: left;"><code>/api/camera/snapshot</code></td>
-<td style="text-align: left;">รับภาพนิ่ง → YOLO</td>
+<td style="text-align: left;">รับภาพนิ่ง → คิว (remote) หรือ YOLO บน server</td>
 </tr>
 <tr>
 <td style="text-align: left;">ฟาร์ม</td>

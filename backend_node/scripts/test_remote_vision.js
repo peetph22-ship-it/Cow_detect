@@ -1,0 +1,175 @@
+// ทดสอบโหมด YOLO นอก server (VISION_MODE=remote): node backend_node/scripts/test_remote_vision.js
+// - ชื่อไฟล์คิว: แปลงไป-กลับได้ เรียงตามเวลาถ่าย ปฏิเสธค่าผิด
+// - POST /api/camera/snapshot: เก็บภาพเข้าคิว ตอบ 202 ไม่เรียก YOLO, Storage ล้ม = 503 + บันทึก busy
+// - processQueued: ตัดสินโหมดเก็บทุกภาพจากเวลาที่ได้รับ, telemetry ใช้เวลาถ่าย, end_to_end รวมเวลารอคิว
+// - worker (runBatch): ทำตามลำดับเวลา ลบเมื่อเสร็จ, พลาด = ลองใหม่โดยไม่ข้ามภาพ, พลาด 3 ครั้ง = ย้ายไป pending-failed/
+// ฐานข้อมูล / Storage / YOLO จำลองทั้งหมด (ไม่ต่อของจริง)
+const assert = require('assert')
+const path = require('path')
+process.env.VISION_MODE = 'remote'
+
+const FARM = '11111111-1111-4111-8111-111111111111'
+const DEV = '22222222-2222-4222-8222-222222222222'
+const state = { interval: 15, collectUntil: null, telemetry: [], frames: [], detectCalls: 0, collectSaves: 0 }
+
+const stub = (rel, exports) => {
+    const p = require.resolve(path.resolve(__dirname, rel))
+    require.cache[p] = { id: p, filename: p, loaded: true, exports }
+}
+stub('../app/config/db', {
+    query: async (sql, p = []) => {
+        if (sql.includes("to_jsonb(d)->>'camera_interval_sec'")) return { rows: [{ s: state.interval, collect_until: state.collectUntil }] }
+        if (sql.includes('INSERT INTO cctv_behavior_telemetry')) { state.telemetry.push(p); return { rows: [{ id: state.telemetry.length }] } }
+        if (sql.includes('INSERT INTO tb_camera_frames')) { state.frames.push(p); return { rows: [] } }
+        if (sql.includes('FROM cctv_cameras') || sql.includes('tb_cow_tracking_targets') || sql.includes('detections')) return { rows: [] }
+        throw new Error('unexpected query: ' + sql.slice(0, 80))
+    },
+    pool: { on() {}, end: async () => {} }
+})
+stub('../app/middleware/deviceAuthMiddleware', {
+    verifyDeviceKey: (req, res, next) => { req.device = { id: DEV, farmId: FARM, serial: 'BOX-1' }; next() },
+    hashDeviceKey: () => '', generateDeviceKey: () => ''
+})
+stub('../app/services/visionService', {
+    canAccept: () => true,
+    detect: async () => {
+        state.detectCalls++
+        const zero = { standing: 0, lying: 0, feeding: 0, drinking: 0 }
+        return { boxes: [], detections: [], counts: { ...zero, lying: 1 }, pct: zero, total: 1, cci: 50, confidence_avg: 0.9, timing_ms: { total: 5 } }
+    },
+    IMGSZ: 480, status: () => ({ ready: false })
+})
+stub('../app/services/cameraSamples', {
+    maybeSaveSample: async () => {}, saveLatest: async () => {}, buildSampleJson: () => ({}), buildCollectJson: () => ({}),
+    saveCollectedImage: async () => { state.collectSaves++ }, saveCollectedResult: async () => {}
+})
+stub('../app/services/cowIdAssign', { assignBoxIds: async () => {} })
+stub('../app/services/cowTargetTracker', { onSnapshot: async () => {} })
+
+// Storage ปลอม: เก็บไฟล์ใน Map ตาม path
+const files = new Map()
+const fake = { fail: false }
+const storage = {
+    storage: {
+        from: () => ({
+            upload: async (p, body) => { if (fake.fail) return { error: { message: 'storage down' } }; files.set(p, Buffer.from(body)); return { error: null } },
+            list: async (prefix, { limit }) => ({
+                data: [...files.keys()].filter(k => k.startsWith(prefix + '/')).map(k => ({ name: k.slice(prefix.length + 1) }))
+                    .concat([{ name: '.emptyFolderPlaceholder' }]).sort((a, b) => a.name.localeCompare(b.name)).slice(0, limit),
+                error: null
+            }),
+            download: async (p) => files.has(p) ? { data: new Blob([files.get(p)]), error: null } : { data: null, error: { message: 'not found' } },
+            remove: async (ps) => { ps.forEach(p => files.delete(p)); return { error: null } },
+            move: async (a, b) => { files.set(b, files.get(a)); files.delete(a); return { error: null } }
+        })
+    }
+}
+const queue = require('../app/services/visionQueue')
+queue._setClient(storage)
+const { runBatch, MAX_ATTEMPTS } = require('./local_vision_worker')
+
+;(async () => {
+    // ---- ชื่อไฟล์คิว ----
+    const meta = { capturedAt: new Date('2026-12-06T02:00:15Z'), farmId: FARM, deviceId: DEV, receivedAt: new Date('2026-12-06T02:00:18.250Z') }
+    const name = queue.queueName(meta)
+    assert.ok(/^\d{10}_/.test(name) && name.endsWith('.jpg'), name)
+    const back = queue.parseQueueName(name)
+    assert.strictEqual(back.farmId, FARM); assert.strictEqual(back.deviceId, DEV)
+    assert.strictEqual(back.capturedAt.getTime(), meta.capturedAt.getTime())
+    assert.strictEqual(back.receivedAt.getTime(), meta.receivedAt.getTime())
+    const earlier = queue.queueName({ ...meta, capturedAt: new Date('2026-12-06T01:59:59Z') })
+    assert.ok(earlier < name, 'sort by captured time')
+    assert.strictEqual(queue.parseQueueName('.emptyFolderPlaceholder'), null)
+    assert.throws(() => queue.queueName({ ...meta, farmId: 'a/b' }))
+    assert.throws(() => queue.queueName({ ...meta, capturedAt: 'x' }))
+
+    // ---- route: เก็บเข้าคิว ไม่รัน YOLO ----
+    const express = require('express')
+    const app = express()
+    app.use('/api/camera', require('../app/routes/camera'))
+    const camera = require('../app/routes/camera')
+    const server = app.listen(0)
+    await new Promise(r => server.once('listening', r))
+    const base = `http://127.0.0.1:${server.address().port}/api/camera`
+    const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 0xff, 0xd9])
+    const now = Math.floor(Date.now() / 1000)
+    const shot = async (at) => {
+        const r = await fetch(`${base}/snapshot`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'X-Captured-At': String(at) }, body: JPEG })
+        return { status: r.status, body: await r.json() }
+    }
+    try {
+        let s = await shot(now - 30)
+        assert.strictEqual(s.status, 202); assert.strictEqual(s.body.queued, true); assert.strictEqual(s.body.next_interval_sec, 15)
+        await shot(now - 45)  // ภาพที่ถ่ายก่อน แต่มาถึงทีหลัง (ส่งย้อนหลัง)
+        assert.strictEqual(state.detectCalls, 0, 'no YOLO on server in remote mode')
+        assert.strictEqual(files.size, 2)
+        const stored = [...files.entries()][0]
+        assert.ok(stored[0].startsWith('pending/')); assert.deepStrictEqual(stored[1], JPEG)
+        await new Promise(r => setTimeout(r, 20))
+        assert.strictEqual(state.frames.filter(f => f[5] === 'accepted').length, 2)
+
+        // Storage ล้ม: 503 ให้กล่องข้ามภาพนี้ + นับเป็น busy ในรายงาน
+        fake.fail = true
+        s = await shot(now - 10)
+        assert.strictEqual(s.status, 503); assert.strictEqual(s.body.next_interval_sec, 15)
+        await new Promise(r => setTimeout(r, 20))
+        assert.strictEqual(state.frames.filter(f => f[5] === 'busy').length, 1)
+        fake.fail = false
+
+        const st = await (await fetch(`${base}/status`)).json()
+        assert.strictEqual(st.mode, 'remote'); assert.strictEqual(st.pending, 2)
+
+        // ---- worker: ภาพเก่าก่อน, ลบเมื่อเสร็จ ----
+        const done = []
+        const attempts = new Map()
+        const logs = []
+        const proc = async (m, jpeg) => { done.push(m.capturedAt.getTime()); return camera._processQueued(m, jpeg) }
+        let r = await runBatch({ queue, processQueued: proc, attempts, log: (x) => logs.push(x) })
+        assert.strictEqual(r.done, 2); assert.strictEqual(files.size, 0)
+        assert.deepStrictEqual(done, [(now - 45) * 1000, (now - 30) * 1000], 'oldest capture first')
+        assert.strictEqual(state.detectCalls, 2)
+        // telemetry ใช้เวลาถ่าย ไม่ใช่เวลาประมวลผล
+        assert.strictEqual(state.telemetry[0][2], new Date((now - 45) * 1000).toISOString())
+        assert.ok((await runBatch({ queue, processQueued: proc, attempts })).empty)
+
+        // โหมดเก็บทุกภาพ: ตัดสินจากเวลาที่ server ได้รับ (เปิดอยู่ตอนรับ แม้ปิดไปแล้วตอน worker ทำ)
+        state.collectUntil = new Date(Date.now() + 60000).toISOString()
+        await shot(now - 5)
+        state.collectUntil = new Date(Date.now() - 1000).toISOString()
+        // ปิดไปแล้ว แต่ received_at ในชื่อไฟล์อยู่ก่อนเวลาปิด -> ยังเก็บ
+        const [pend] = await queue.listPending()
+        state.collectUntil = new Date(pend.receivedAt.getTime() + 1000).toISOString()
+        await runBatch({ queue, processQueued: camera._processQueued, attempts })
+        assert.strictEqual(state.collectSaves, 1, 'collect decided by received time')
+        state.collectUntil = null
+
+        // ---- พลาด: ลองใหม่โดยไม่ข้ามไปภาพใหม่กว่า, ครบ 3 ครั้ง = ย้ายไป failed ----
+        await shot(now - 20); await shot(now - 19)
+        let calls = 0
+        const bad = async (m) => { calls++; if (m.capturedAt.getTime() === (now - 20) * 1000) throw new Error('db down') }
+        for (let i = 1; i < MAX_ATTEMPTS; i++) {
+            r = await runBatch({ queue, processQueued: bad, attempts, log: () => {} })
+            assert.strictEqual(r.retry, 1); assert.strictEqual(r.done, 0, 'did not skip ahead')
+        }
+        r = await runBatch({ queue, processQueued: bad, attempts, log: () => {} })
+        assert.strictEqual(r.failed, 1); assert.strictEqual(r.done, 1)
+        assert.ok([...files.keys()].some(k => k.startsWith('pending-failed/')), 'moved to failed')
+        assert.strictEqual((await queue.listPending()).length, 0)
+        assert.strictEqual(calls, MAX_ATTEMPTS + 1)
+
+        // ไม่ได้ตั้ง VISION_MODE = แบบเดิม (YOLO บน server)
+        process.env.VISION_MODE = ''
+        const before = state.detectCalls
+        s = await shot(now - 2)
+        assert.strictEqual(s.status, 202); assert.ok(!s.body.queued)
+        await new Promise(r => setTimeout(r, 50))
+        assert.strictEqual(state.detectCalls, before + 1)
+
+        console.log('remote_vision_test: all passed')
+    } catch (e) {
+        console.error(e); process.exitCode = 1
+    } finally {
+        server.close()
+        setTimeout(() => process.exit(), 100)
+    }
+})()

@@ -1,0 +1,107 @@
+/**
+ * ประมวลผลภาพจากคิว (VISION_MODE=remote) บนเครื่องที่มี RAM พอ เช่น โน้ตบุ๊ก
+ * Render แพ็ก 512 MB รัน YOLO26m ไม่พอ server จึงแค่เก็บภาพไว้ที่ Storage pending/ (services/visionQueue.js)
+ * สคริปต์นี้ดึงภาพตามลำดับเวลาถ่าย -> processSnapshot ชุดเดียวกับ server (YOLO + เลขวัว + วัวเป้าหมาย
+ * + บันทึก telemetry + ภาพล่าสุด/ภาพตัวอย่าง/โหมดเก็บทุกภาพ) -> ลบภาพออกจากคิว
+ *
+ * ใช้ backend_node/.env เดียวกับสคริปต์อื่น (DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+ *
+ *   caffeinate -i node backend_node/scripts/local_vision_worker.js      # รันไปเรื่อย ๆ (กัน Mac sleep)
+ *   node backend_node/scripts/local_vision_worker.js --once              # ทำคิวที่ค้างให้หมดแล้วจบ
+ *
+ * env: VISION_THREADS (ค่าเริ่มต้น 4 บนเครื่องนี้), WORKER_POLL_SEC (ค่าเริ่มต้น 5)
+ * โน้ตบุ๊กปิด/เน็ตหลุด: ภาพรอในคิว เปิดใหม่แล้วทำต่อจากภาพเก่าสุด
+ * ภาพที่ประมวลผลไม่สำเร็จ 3 ครั้งติด ย้ายไป pending-failed/ (คิวไม่ค้าง)
+ */
+const path = require('path')
+require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true })
+if (!process.env.VISION_THREADS) process.env.VISION_THREADS = '4'
+
+const MAX_ATTEMPTS = 3
+const POLL_MS = Math.max(1, Number(process.env.WORKER_POLL_SEC || 5)) * 1000
+const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+const bkk = (d) => new Date(d).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour12: false })
+
+/**
+ * ทำคิวรอบเดียว (ภาพที่ list ได้ในรอบนี้) คืน { done, failed, retry, empty }
+ * deps: { queue: visionQueue, processQueued(meta, jpeg), attempts: Map, log, shouldStop() }
+ */
+const runBatch = async ({ queue, processQueued, attempts, log = console.log, shouldStop = () => false, limit = 50 }) => {
+    const items = await queue.listPending(limit)
+    const stats = { done: 0, failed: 0, retry: 0, empty: items.length === 0 }
+    for (const meta of items) {
+        if (shouldStop()) break
+        const t0 = Date.now()
+        try {
+            const jpeg = await queue.download(meta.name)
+            await processQueued(meta, jpeg)
+            await queue.remove(meta.name)
+            attempts.delete(meta.name)
+            stats.done++
+            const lag = Math.round((Date.now() - meta.receivedAt.getTime()) / 1000)
+            log(`[Worker] ${bkk(meta.capturedAt)} ภาพจากฟาร์ม ${meta.farmId.slice(0, 8)} เสร็จใน ${Date.now() - t0} ms (รอคิว ${lag} วิ)`)
+        } catch (err) {
+            const n = (attempts.get(meta.name) || 0) + 1
+            attempts.set(meta.name, n)
+            if (n >= MAX_ATTEMPTS) {
+                try { await queue.moveToFailed(meta.name) } catch (e) { log(`[Worker] ย้าย ${meta.name} ไป failed ไม่สำเร็จ: ${e.message}`) }
+                attempts.delete(meta.name)
+                stats.failed++
+                log(`[Worker] ✗ ${meta.name} ไม่สำเร็จ ${n} ครั้ง ย้ายไป ${queue.FAILED_PREFIX}/: ${err.message}`)
+            } else {
+                stats.retry++
+                log(`[Worker] ! ${meta.name} ไม่สำเร็จ (ครั้งที่ ${n}) จะลองใหม่: ${err.message}`)
+                break  // ลองใหม่ตั้งแต่ภาพนี้ในรอบถัดไป (คงลำดับเวลา) ไม่ข้ามไปภาพใหม่กว่า
+            }
+        }
+    }
+    return stats
+}
+
+const main = async () => {
+    const once = process.argv.includes('--once')
+    const queue = require('../app/services/visionQueue')
+    const camera = require('../app/routes/camera')
+    const vision = require('../app/services/visionService')
+    const db = require('../app/config/db')
+    if (!process.env.DATABASE_URL || !process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        console.error('ต้องมี DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY ใน backend_node/.env')
+        process.exit(1)
+    }
+    let stop = false
+    const onSignal = () => { if (stop) process.exit(1); stop = true; console.log('\n[Worker] กำลังหยุดหลังภาพปัจจุบัน (กด Ctrl+C อีกครั้งเพื่อหยุดทันที)') }
+    process.on('SIGINT', onSignal)
+    process.on('SIGTERM', onSignal)
+
+    console.log(`[Worker] เริ่ม · YOLO ${process.env.VISION_THREADS} thread · คิว ${queue.BUCKET}/${queue.PREFIX}/ · ${once ? 'ทำคิวที่ค้างแล้วจบ' : `ตรวจคิวทุก ${POLL_MS / 1000} วิ`}`)
+    const attempts = new Map()
+    let backoff = 0
+    let total = 0
+    while (!stop) {
+        try {
+            const s = await runBatch({ queue, processQueued: camera._processQueued, attempts, shouldStop: () => stop })
+            total += s.done
+            backoff = 0
+            if (s.empty) {
+                if (once) break
+                await sleep(POLL_MS)
+            } else if (s.retry) {
+                await sleep(POLL_MS)
+            }
+        } catch (err) {
+            // เน็ตหลุด / Storage ไม่ตอบ: รอนานขึ้นเรื่อย ๆ สูงสุด 60 วิ แล้วลองใหม่
+            backoff = Math.min(60000, backoff ? backoff * 2 : 5000)
+            console.warn(`[Worker] อ่านคิวไม่สำเร็จ (${err.message}) ลองใหม่ใน ${backoff / 1000} วิ`)
+            if (once) break
+            await sleep(backoff)
+        }
+    }
+    console.log(`[Worker] หยุดแล้ว · ประมวลผลรอบนี้ ${total} ภาพ`)
+    vision.shutdown()
+    await db.pool.end().catch(() => {})
+    process.exit(0)
+}
+
+if (require.main === module) main().catch(err => { console.error('[Worker] error:', err.stack || err.message); process.exit(1) })
+
+module.exports = { runBatch, MAX_ATTEMPTS }

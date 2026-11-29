@@ -40,7 +40,7 @@ const preprocess = async (jpeg) => {
     let session
     try {
         session = await ort.InferenceSession.create(workerData.modelPath, {
-            intraOpNumThreads: 1,
+            intraOpNumThreads: workerData.threads || 1,
             enableCpuMemArena: false,   // ลด RAM สูงสุด ~57MB โดยความเร็วเท่าเดิม (วัดแล้ว)
             enableMemPattern: false
         })

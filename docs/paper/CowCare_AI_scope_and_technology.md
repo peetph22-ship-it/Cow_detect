@@ -110,7 +110,8 @@ flowchart LR
   ESP -->|HTTPS, every 15 s| API["Node.js / Express API (Render)"]
   ESP -->|HTTPS JPEG, every 15 s–60 min| API
   API --> DB[("PostgreSQL + Object Storage (Supabase)")]
-  API --> YOLO["YOLO26m ONNX (worker thread)"]
+  API -->|JPEG queue| DB
+  LAP["YOLO26m ONNX worker (laptop, 4 threads)"] -->|pull snapshot, write results| DB
   OM["Open-Meteo: ECMWF IFS 0.25°"] --> API
   API --> WEB["Nuxt web app (Cloudflare Pages)"]
   WEB --> F["Farmer (mobile)"]
@@ -118,6 +119,8 @@ flowchart LR
 ```
 
 จุดสำคัญของการออกแบบ: กล้องอยู่ในเครือข่ายภายในของฟาร์มซึ่ง cloud เข้าถึงโดยตรงไม่ได้ จึงให้ ESP32 ตัวเดียวกับเซ็นเซอร์ดึงภาพนิ่งแล้วส่งออกไปเอง (outbound only) ไม่ต้องมีคอมพิวเตอร์ที่ฟาร์ม และไม่ต้องเปิด port ของเราเตอร์
+
+**ตำแหน่งที่รัน YOLO:** server บน cloud แพ็ก 0.5 CPU / 512 MB รับภาพได้ แต่รัน YOLO26m เองแล้วหน่วยความจำเกิน (Render แจ้ง Out of memory ซ้ำระหว่างซ้อม 27–28 พ.ย. ทั้งที่รอบภาพ 15 และ 60 วินาที ภาพเข้าเพียง 45% และ 83%) จึงแยกหน้าที่: server เก็บภาพเข้าคิวใน Object Storage แล้วตอบกล่องทันที ส่วนโน้ตบุ๊กทั่วไป (Apple M2) ดึงภาพตามลำดับเวลาถ่ายมาประมวลผลด้วยโค้ดชุดเดียวกัน แล้วเขียนผลกลับฐานข้อมูล โน้ตบุ๊กต่อออกอย่างเดียว (ไม่ต้องเปิด port) อยู่ที่ใดก็ได้ที่มีเน็ต และถ้าปิดเครื่อง ภาพจะรอในคิวแล้วประมวลผลย้อนหลังได้โดยไม่หาย
 
 ## 4. เทคโนโลยีที่ใช้ (แบ่งตามหน้าที่)
 
@@ -189,7 +192,7 @@ flowchart LR
 
 | เทคโนโลยี | ทำหน้าที่อะไร |
 |----|----|
-| YOLO26m (ไฟล์ ONNX) + ONNX Runtime | **AI ตรวจจับท่าทาง:** หาวัวในภาพและแยกท่า ยืน / นอน / กิน / ดื่ม แล้วคำนวณสัดส่วนท่านอน (รันใน worker thread แยกจาก API) |
+| YOLO26m (ไฟล์ ONNX) + ONNX Runtime | **AI ตรวจจับท่าทาง:** หาวัวในภาพและแยกท่า ยืน / นอน / กิน / ดื่ม แล้วคำนวณสัดส่วนท่านอน (รันบนโน้ตบุ๊กที่ดึงภาพจากคิว `local_vision_worker.js`; server 512 MB รันเองไม่พอ) |
 | sharp | **เตรียมภาพ:** ถอดรหัส JPEG และย่อเป็น 480×480 แบบคงสัดส่วนก่อนเข้า AI |
 | Open-Meteo (แบบจำลอง ECMWF) | **ข้อมูลอากาศภายนอก:** พยากรณ์อากาศ 3 วันที่พิกัดฟาร์ม และสภาพอากาศภายนอกตอนนี้ เพื่อเทียบกับในคอก |
 | Hybrid bias correction (สถิติ) | **พยากรณ์ THI ในคอก:** ปรับพยากรณ์ ECMWF ด้วยค่าเพี้ยนที่เรียนจากเซ็นเซอร์ของคอกเอง (รายละเอียดในหัวข้อ 5.3) |
@@ -379,7 +382,7 @@ T = อุณหภูมิ (°C), RH = ความชื้นสัมพั
 
 ### 6.4 ซอฟต์แวร์และโครงสร้างพื้นฐาน
 
-1.  **ประมวลผลภาพบน cloud ขนาดเล็ก:** server แพ็ก 0.5 CPU (Render, US$7/เดือน ช่วงเก็บข้อมูล) เวลา YOLO ต่อภาพบน server จริงยังไม่ได้วัด (จะวัดตอนซ้อมรอบ 15 วินาที; อ้างอิง: บนโน้ตบุ๊ก Apple M2 1 thread = 0.44 วินาที/ภาพ; แพ็กฟรีเดิมประมาณ 30 วินาที/ภาพ) ถ้าภาพเข้ามาพร้อมกันเกินคิว (2 ภาพ) ภาพนั้นจะถูกข้าม และขยายไปหลายฟาร์มต้องเพิ่มเครื่อง
+1.  **cloud ขนาดเล็กรัน YOLO เองไม่ได้ จึงต้องมีโน้ตบุ๊กประมวลผล:** server แพ็ก 0.5 CPU / 512 MB (Render, US$7/เดือน) รัน YOLO26m ได้มัธยฐาน 0.9 วินาที/ภาพ (124 ภาพ, `hardware_report.js` 27 พ.ย.) แต่หน่วยความจำเกิน 512 MB จน server ถูกเปิดใหม่ซ้ำ (ภาพเข้า 45% ที่รอบ 15 วินาที และ 83% ที่รอบ 60 วินาที) จึงย้าย YOLO ไปรันบนโน้ตบุ๊ก Apple M2 (4 thread มัธยฐาน 0.144 วินาที/ภาพ, RAM ~414 MB, `bench_vision.js`) ส่วน server เหลือ RAM ~100 MB ข้อจำกัดคือผลบนหน้าเว็บจะเป็นปัจจุบันเฉพาะเมื่อโน้ตบุ๊กเปิดและมีเน็ต (ปิดเครื่อง = ภาพรอในคิว Storage ฟรี 1 GB ≈ 3 วันที่รอบ 15 วินาที) และขยายไปหลายฟาร์มต้องมีเครื่องประมวลผลที่เปิดตลอด (เช่น mini PC) หรือ cloud ที่มี RAM ≥ 1 GB
 2.  **ฐานข้อมูลรุ่นฟรีหยุดชั่วคราวเมื่อไม่มีการใช้งาน:** เคยเกิดขึ้นจริงระหว่างพัฒนา ระหว่างนั้นระบบรับข้อมูลไม่ได้ ถ้าใช้งานจริงต้องเปลี่ยนเป็นแผนแบบเสียเงิน
 3.  **พึ่งบริการภายนอก:** Open-Meteo รุ่นฟรีใช้ได้เฉพาะงานที่ไม่ใช่เชิงพาณิชย์ และเคยถูกจำกัดจำนวนครั้งการเรียก (HTTP 429) ระบบจึงมีเซิร์ฟเวอร์สำรองและแคชไว้
 4.  **การยืนยันตัวกล่องตั้งได้ 2 โหมด (`DEVICE_AUTH_MODE`):** ค่าเริ่มต้นคือโหมดเตือน (รับข้อมูลแม้ key ไม่ถูกต้อง) ต้องตั้งเป็น `enforce` บน server ก่อนใช้งานจริง **\[ต้องเช็กค่าบน Render\]**
@@ -413,7 +416,7 @@ Hardware performance is reported from scripts in the project repository that rea
 
 ### Software
 
-A Node.js/Express service ingests readings into PostgreSQL (Supabase), averages them into 5-min buckets, and derives heat hours, night-time hours below the warning threshold, consecutive hot days, heat events (THI at or above the moderate threshold for at least 30 min) and data coverage. Snapshots are analysed with a YOLO26m detector exported to ONNX (480 px input, four classes: standing, lying, feeding, drinking) running in a worker thread; one sample image per hour is retained with its predictions for blinded human audit. The detector was fine-tuned from pretrained YOLO26m weights on a public cow-behaviour dataset of 1,877 images (Roboflow; 1,473/201/203 train/validation/test) for 30 epochs; on the dataset's test split the deployed model achieved mAP50 of 0.720 and mAP50–95 of 0.410 (AP50: feeding 0.93, standing 0.80, lying 0.79, drinking 0.37). Because 198 of the 203 test images come from the training cameras and 22% are near-duplicates of training frames, we re-evaluated the deployed pipeline (confidence 0.25) on non-duplicate frames (precision 0.80, recall 0.72, mean count error 1.27 cows per image) and on 154 frames not used in training from one camera view of the CBVD-5 dataset (Li et al., 2024; precision 0.82, recall 0.70); when a cow was detected, its posture was correct in 93–99% of cases (drinking excluded). The barn THI forecast corrects ECMWF IFS (0.25°) forecasts from Open-Meteo with a per-lead-time bias, computed as the median difference between past forecasts and the barn's observed daily mean THI over the previous 14 days. In a 354-day retrospective test against hourly observations from the Chiang Mai airport station (WMO 48327, Meteostat), this reduced the one-day-ahead mean absolute error from 1.34 (raw ECMWF) to 0.69 THI units, outperforming a 72-h persistence baseline (1.10), a regional bias correction (0.77) and small LSTM (0.81) and GRU (0.88) models. A Nuxt/Vue web application hosted on Cloudflare Pages provides a simplified mobile view for farmers and a detailed view for administrators.
+A Node.js/Express service ingests readings into PostgreSQL (Supabase), averages them into 5-min buckets, and derives heat hours, night-time hours below the warning threshold, consecutive hot days, heat events (THI at or above the moderate threshold for at least 30 min) and data coverage. Snapshots are analysed with a YOLO26m detector exported to ONNX (480 px input, four classes: standing, lying, feeding, drinking) running on a commodity laptop (Apple M2, 4 threads, median 0.144 s per image) that pulls queued snapshots from object storage and writes results back, because the 0.5-CPU/512-MB cloud instance ran out of memory when running the detector itself (45% and 83% of snapshots processed at 15-s and 60-s intervals during rehearsal); one sample image per hour is retained with its predictions for blinded human audit. The detector was fine-tuned from pretrained YOLO26m weights on a public cow-behaviour dataset of 1,877 images (Roboflow; 1,473/201/203 train/validation/test) for 30 epochs; on the dataset's test split the deployed model achieved mAP50 of 0.720 and mAP50–95 of 0.410 (AP50: feeding 0.93, standing 0.80, lying 0.79, drinking 0.37). Because 198 of the 203 test images come from the training cameras and 22% are near-duplicates of training frames, we re-evaluated the deployed pipeline (confidence 0.25) on non-duplicate frames (precision 0.80, recall 0.72, mean count error 1.27 cows per image) and on 154 frames not used in training from one camera view of the CBVD-5 dataset (Li et al., 2024; precision 0.82, recall 0.70); when a cow was detected, its posture was correct in 93–99% of cases (drinking excluded). The barn THI forecast corrects ECMWF IFS (0.25°) forecasts from Open-Meteo with a per-lead-time bias, computed as the median difference between past forecasts and the barn's observed daily mean THI over the previous 14 days. In a 354-day retrospective test against hourly observations from the Chiang Mai airport station (WMO 48327, Meteostat), this reduced the one-day-ahead mean absolute error from 1.34 (raw ECMWF) to 0.69 THI units, outperforming a 72-h persistence baseline (1.10), a regional bias correction (0.77) and small LSTM (0.81) and GRU (0.88) models. A Nuxt/Vue web application hosted on Cloudflare Pages provides a simplified mobile view for farmers and a detailed view for administrators.
 
 ### Camera-based tracking of a target cow
 

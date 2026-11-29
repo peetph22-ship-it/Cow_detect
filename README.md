@@ -52,7 +52,9 @@
 │ ชั้นที่ 2: Backend (Node.js Express บน Render แพ็ก 0.5 CPU) + Supabase             │
 │                                                                                   │
 │  ความร้อน: heatStress / heatMetrics / heatEvents / forecastService / outdoorWeather │
-│  กล้อง:   visionService + visionWorker (YOLO26m ONNX บน worker thread)              │
+│  กล้อง:   VISION_MODE=remote (ใช้จริง): รับภาพ → คิว camera-samples/pending/       │
+│           → โน้ตบุ๊กรัน scripts/local_vision_worker.js (YOLO26m ONNX 4 thread)       │
+│           (Render 512 MB รัน YOLO เองไม่พอ: Out of memory ซ้ำ 27–28 พ.ย.)            │
 │           → เก็บกรอบวัวทุกตัวต่อภาพใน cctv_behavior_telemetry.detections             │
 │  วัวเป้าหมาย: cowTargetTracker (คลิกเลือก/ติดตามทุกภาพใหม่/คำนวณย้อนหลัง)             │
 │           → cowTracking (จับคู่ตำแหน่ง, รวมช่วงพฤติกรรม, การเดิน)                      │
@@ -129,6 +131,10 @@ $$\text{THI} = (1.8 \times T + 32) - (0.55 - 0.0055 \times \text{RH}) \times (1.
 
 ### 5.1 โมเดลตรวจจับ (`visionService.js`, `visionWorker.js`, `visionPostprocess.js`)
 * **YOLO26m ONNX** (`yolo26m_480.onnx`, อินพุต 480×480) เก็บใน Supabase Private Bucket ตรวจ SHA-256 รันบน worker thread
+* **รันที่ไหน (`VISION_MODE`):** Render แพ็ก 512 MB รัน YOLO เองไม่พอ (Out of memory ซ้ำทั้งรอบ 15 และ 60 วิ, 27–28 พ.ย.) จึงตั้ง `VISION_MODE=remote`
+  * server รับภาพ → เก็บเข้าคิว `camera-samples/pending/` (`visionQueue.js`) → ตอบกล่อง 202 · RAM ของ server เหลือ ~100 MB (วัดบน Linux 0.5 CPU)
+  * โน้ตบุ๊กรัน `scripts/local_vision_worker.js` ดึงภาพตามลำดับเวลาถ่าย → `processSnapshot` ชุดเดียวกับ server (YOLO + เลขวัว + วัวเป้าหมาย + ภาพล่าสุด/ตัวอย่าง/เก็บทุกภาพ) → ลบออกจากคิว
+  * M2 4 thread 0.144 วิ/ภาพ (`scripts/bench_vision.js`) · โน้ตบุ๊กปิด = ภาพรอในคิว เปิดใหม่ทำต่อ · ไม่ตั้ง `VISION_MODE` = รัน YOLO บน server แบบเดิม
 * **4 ท่า:** `drinking`, `feeding`, `lying down`, `standing` — NMS ไม่ดูท่า (`conf 0.25`, `IoU 0.70`) วัว 1 ตัว = 1 กรอบ
 * **ย่อภาพแบบยืดเต็มกรอบ (`RESIZE_MODE = 'stretch'`)** ให้ตรงกับภาพฝึก (Roboflow "Stretch") ใช้แบบเดียวกันทั้งเซิร์ฟเวอร์และหน้า simulator
 * **เก็บกรอบวัวทุกตัวทุกภาพ** (`cctv_behavior_telemetry.detections`) เพื่อเลือกวัวย้อนหลัง แก้ตัวกลางทาง และใช้เป็นข้อมูลฝึกโมเดลต่อ แต่หน้า farm_detail **แสดงเฉพาะวัวเป้าหมาย**
@@ -223,6 +229,11 @@ for f in backend_node/scripts/test_*.js; do node "$f" || echo "FAIL $f"; done
 # เน็ตบางที่ต่อฐานข้อมูลช้า: ถ้าขึ้น connection timeout ให้ใช้ hotspot มือถือ
 node backend_node/scripts/rehearsal_report.js --device ESP32-S3-01 --from "2026-12-06 09:00" --to "2026-12-06 15:00"
 
+# YOLO บนโน้ตบุ๊ก (เมื่อ Render ตั้ง VISION_MODE=remote) — เสียบชาร์จ เปิดฝาจอ ต้องมีเน็ต
+caffeinate -i node backend_node/scripts/local_vision_worker.js        # รันไปเรื่อย ๆ (Ctrl+C หยุด)
+node backend_node/scripts/local_vision_worker.js --once               # ทำคิวที่ค้างแล้วจบ
+VISION_THREADS=4 node backend_node/scripts/bench_vision.js <ภาพ.jpg> 100   # วัดความเร็ว/RAM ของ YOLO บนเครื่องนี้
+
 # ดึงภาพจากโหมดเก็บภาพทุกภาพ แล้วตรวจสำเนาก่อนลบออกจาก Storage (ต้องมี SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY ใน .env)
 node backend_node/scripts/download_collected.js --farm <farm_id> --date 2026-12-06
 node backend_node/scripts/free_collected.js --farm <farm_id> --date 2026-12-06 --backup <สำเนาที่ 2>          # ตรวจอย่างเดียว
@@ -236,6 +247,8 @@ node backend_node/scripts/free_collected.js --farm <farm_id> --date 2026-12-06 -
 | `DEVICE_AUTH_MODE` | `warn` | `enforce` = บังคับ `X-Device-Key` |
 | `ENABLE_DAILY_CRON` | *(ว่าง)* | สรุปรายวัน 20:00 น. รันบน Render หรือเมื่อตั้งเป็น `1` เท่านั้น |
 | `YOLO_MODEL_FILE` | `yolo26m_480.onnx` | ไฟล์โมเดลตรวจจับ |
+| `VISION_MODE` | *(ว่าง)* | `remote` (ตั้งบน Render) = ไม่รัน YOLO บน server เก็บภาพเข้าคิวให้ `local_vision_worker.js` · ว่าง = รัน YOLO บน server |
+| `VISION_THREADS` | `1` (worker บนโน้ตบุ๊ก `4`) | จำนวน thread ของ onnxruntime |
 | `CAMERA_INTERVAL_MIN` | `10` | รอบภาพในเฟิร์มแวร์ (นาที) ใช้เมื่อกล่องไม่ได้ตั้งรอบจากหน้าอุปกรณ์ (ขาดการติดต่อ = ไม่มีภาพใหม่เกิน 4 รอบ อย่างน้อย 5 นาที) |
 | `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | *(ว่าง)* | Storage ภาพ (server) และสคริปต์ดึง/ลบภาพบนโน้ตบุ๊ก · คีย์สิทธิ์สูงสุด ห้าม commit |
 | `DB_CONNECT_TIMEOUT_MS` | `10000` | เวลารอต่อฐานข้อมูล (สคริปต์รายงานซ้อมตั้ง 30000 + ลองใหม่ 3 ครั้งเอง) |

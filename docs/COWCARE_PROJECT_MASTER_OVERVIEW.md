@@ -31,7 +31,7 @@
  │    ├── คำนวณตัวชี้วัดความร้อนชุดเดียวกันทั้งระบบ (เฉลี่ยทุก 5 นาที ด้วย heatMetrics.js และ heatStress.js)
  │    ├── พยากรณ์ THI ล่วงหน้า 3 วัน (forecastService.js: Open-Meteo ECMWF + ปรับค่าเพี้ยนจากเซ็นเซอร์ฟาร์ม 3–14 วัน)
  │    ├── เปรียบเทียบอากาศในโรงเรือนกับภายนอกย้อนหลัง 72 ชม. ช่วงบ่าย 12:00–16:59 น. (outdoorWeather.js)
- │    ├── รันโมเดล YOLO26m ONNX (yolo26m_480.onnx) บน Worker Thread นับวัวแยก 4 ท่า (drinking / feeding / lying down / standing)
+ │    ├── รับภาพเข้าคิว (VISION_MODE=remote) → โน้ตบุ๊กรัน YOLO26m ONNX (yolo26m_480.onnx) ด้วย local_vision_worker.js นับวัวแยก 4 ท่า (drinking / feeding / lying down / standing) · Render 512 MB รัน YOLO เองไม่พอ
  │    ├── เก็บภาพตัวอย่างชั่วโมงละ 1 รูป พร้อมไฟล์ JSON ลง Supabase Storage (Private Bucket)
  │    └── เข้ารหัสรหัสผ่านกล้องด้วย AES-256-GCM (ไม่เก็บรหัสผ่านไว้ในลิงก์ RTSP)
  └── 🗄️ Cloud Database & Storage (Supabase PostgreSQL & Private Storage)
@@ -116,7 +116,10 @@
    ```
    server ตรวจช่วงค่า (−10..65 °C, 0..100 %RH, เวลาไม่เกิน 5 นาทีในอนาคตและไม่เก่ากว่า 30 วัน) → หากล่องจาก `serial_no` → บันทึก `tb_sensor_readings` พร้อม `id_farms` ของฟาร์มที่กล่องผูกอยู่ตอนวัด (ค่าซ้ำ `(id_devices, recorded_at)` ถูกข้าม) → `received_at` = เวลาที่ server ได้รับ
 2. **Heartbeat ทุก 5 นาที:** `POST /api/sensors/heartbeat` → `tb_device_heartbeats` (รุ่นหัววัด, คิวค้าง, สัญญาณ, หน่วยความจำ, เหตุผลรีบูต) ใช้แยก "กล่องเงียบ" กับ "กล่องออนไลน์แต่เซ็นเซอร์ไม่ส่ง"
-3. **ภาพ:** `POST /api/camera/snapshot` (JPEG ≤ 2 MB) → `tb_camera_frames` → YOLO บน worker (คิว 2 ภาพ เกินคิวตอบ "ยุ่ง" และข้ามภาพนั้น) → `cctv_behavior_telemetry` → ติดตามวัวเป้าหมาย → `tb_cow_behavior_observations` · โหมดเก็บทุกภาพเก็บภาพลง Storage ไว้ทำ dataset
+3. **ภาพ:** `POST /api/camera/snapshot` (JPEG ≤ 2 MB) → `tb_camera_frames` → YOLO → `cctv_behavior_telemetry` → ติดตามวัวเป้าหมาย → `tb_cow_behavior_observations` · โหมดเก็บทุกภาพเก็บภาพลง Storage ไว้ทำ dataset
+   - **ใช้จริง: `VISION_MODE=remote`** (29 พ.ย.) server เก็บภาพเข้าคิว `camera-samples/pending/<เวลาถ่าย>_<farm>_<device>_<เวลารับ ms>.jpg` แล้วตอบ 202 (เก็บไม่ได้ = 503 กล่องข้ามภาพ) → โน้ตบุ๊กรัน `scripts/local_vision_worker.js` ดึงภาพเก่าสุดก่อน → `processSnapshot` ชุดเดียวกับ server → ลบออกจากคิว (พลาด 3 ครั้ง → `pending-failed/`)
+   - เหตุผล: Render แพ็ก 0.5 CPU / 512 MB รัน YOLO26m แล้ว Out of memory ซ้ำ (27–28 พ.ย. ทั้งรอบ 15 และ 60 วิ ภาพเข้า 45% / 83%) · โหมด remote: RAM ของ server ~100 MB (Linux 0.5 CPU, 300 ภาพ) · โน้ตบุ๊ก M2 4 thread 0.144 วิ/ภาพ, RAM ~414 MB (`bench_vision.js`)
+   - ไม่ตั้ง `VISION_MODE` = YOLO บน worker thread ของ server แบบเดิม (คิว 2 ภาพ เกินคิวตอบ "ยุ่ง" และข้ามภาพนั้น)
 4. **หน้าเว็บ:** farm_detail ดึง `/api/Admin/farms/:id/latest` ทุก 15 วิ (หยุดเมื่อแท็บซ่อน) และผลกล้องทุก ~1 นาที
 
 ## 🌙 7. สรุปประจำวันอัตโนมัติ (Daily Job)
@@ -135,7 +138,7 @@
 
 - แก้ schema = ไฟล์ใน `backend_node/migrations/` แล้วรันเองใน Supabase SQL Editor (Claude ตรวจแบบอ่านอย่างเดียว)
 - 27 พ.ย. 2569 ลบ 6 ตารางที่ไม่มีโค้ดใช้: `tb_alerts`, `tb_ai_advices`, `tb_thi_forecasts`, `tb_behavior_logs`, `behavior_logs`, `tb_farmer_daily_actions` (migration `20261127_query_indexes_and_drop_unused.sql`)
-- Storage: bucket `models` (ไฟล์ YOLO ~78 MB) และ `camera-samples` (ภาพตัวอย่าง/ภาพที่เก็บทุกภาพ) · แผนฟรี 1 GB → ดึงภาพลงเครื่องแล้วลบด้วย `download_collected.js` / `free_collected.js`
+- Storage: bucket `models` (ไฟล์ YOLO ~78 MB) และ `camera-samples` (ภาพตัวอย่าง/ภาพที่เก็บทุกภาพ/คิว `pending/` รอโน้ตบุ๊ก) · แผนฟรี 1 GB → ดึงภาพลงเครื่องแล้วลบด้วย `download_collected.js` / `free_collected.js`
 
 ## 🔗 9. Endpoint หลัก
 
@@ -143,7 +146,7 @@
 | :--- | :---: | :--- | :--- |
 | Auth | `POST` | `/api/auth/login` | เข้าสู่ระบบ รับ JWT |
 | กล่อง | `POST` | `/api/sensors/data` · `/batch` · `/heartbeat` | รับค่าเซ็นเซอร์ ค่าค้างในคิว และสถานะกล่อง (`X-Device-Key`) |
-| กล่อง | `POST` | `/api/camera/snapshot` | รับภาพนิ่ง → YOLO |
+| กล่อง | `POST` | `/api/camera/snapshot` | รับภาพนิ่ง → คิว (remote) หรือ YOLO บน server |
 | ฟาร์ม | `GET` | `/api/Admin/farms/all` · `/:id` · `/:id/latest` · `/dashboard-stats` | รายการฟาร์ม รายละเอียด ค่าล่าสุด สถิติรวม |
 | ฟาร์ม | `POST/PUT/DELETE` | `/api/Admin/farms` · `/:id` | เพิ่ม/แก้/ลบฟาร์ม (ผูกกล่องแล้วรับค่าที่ส่งมาตอนยังไม่ผูกเข้าฟาร์ม) |
 | วัวเป้าหมาย | `GET/POST` | `/api/Admin/farms/:id/cow-target` · `/:id/cow-behavior` · `/:id/cow-behavior/export` | เลือกวัว ไทม์ไลน์พฤติกรรม ส่งออก |

@@ -78,10 +78,17 @@
 - **ซ้อมกล้องรอบ 15 วิ ครั้งแรก (27 พ.ย. 20:20–21:35, fw 1.6.2) ไม่ผ่าน** (`hardware_rehearsal_15s.json`):
   - ค่าเซ็นเซอร์ครบ 297/300 (99%) แต่ 64% มาถึงช้า (ส่งย้อนหลังจากคิว มัธยฐาน 151 วิ)
   - ภาพถึง server แค่ 135/300 (45%) · ภาพที่ถึงประมวลผลได้หมด server ไม่เคยตอบ "ยุ่ง" · YOLO บน Render มัธยฐาน 0.9 วิ/ภาพ (p90 1 วิ)
-  - สาเหตุ: server ตอบ **502** (ไม่รับทั้งภาพและค่าเซ็นเซอร์) ช่วงละ ~150 วิ ทุก 3–10 นาที → สงสัย RAM เกิน 512 MB แล้ว Render เปิดใหม่ (วัดในเครื่อง: worker YOLO อย่างเดียว ~390 MB, ปิด cache ของ sharp ไม่ช่วย) **รอผู้ใช้ดู Render Events/Metrics ยืนยัน**
+  - สาเหตุ: server ตอบ **502** (ไม่รับทั้งภาพและค่าเซ็นเซอร์) ช่วงละ ~150 วิ ทุก 3–10 นาที → **ยืนยันแล้ว: Render Events "Ran out of memory (used over 512MB)"** ซ้ำทั้งคืน
   - กล่องรีบูต 5 ครั้ง (watchdog 4, ล่ม 1) ทุกครั้งตอน server 502 → ต้องดู Serial ว่าค้างตรงไหน (แก้ firmware หลังรู้สาเหตุฝั่ง server)
   - `hardware_report.js` เดิมนับรีบูตได้ 3 (รีบูตติดกันที่ heartbeat แรกส่งตอน uptime 9 วิเท่ากัน นับไม่ได้) แก้แล้วใน branch `fix/hardware-report-reboots`
-  - ระหว่างนี้ใช้รอบกล้อง 60 วิขึ้นไป
+  - **ทดสอบรอบ 60 วิ (28 พ.ย. 13:00–17:48) ก็ไม่ผ่าน:** ภาพเข้า 243/292 (83%), 502 + กล่องรีบูต 7 ครั้ง, Out of memory ซ้ำ → 512 MB ไม่พอสำหรับ YOLO26m ไม่ว่ารอบเท่าไร
+  - ลองแล้วไม่ช่วย (วัดบน Docker Linux 0.5 CPU): `MALLOC_ARENA_MAX=2/1` (RAM สูงขึ้น), ปิด cache ของ sharp, เปิด memory arena ของ onnxruntime (ลด ~30 MB ไม่พอ) · ผู้ใช้ไม่มีงบอัปแพ็ก
+- **ทางแก้ (29 พ.ย.): YOLO บนโน้ตบุ๊ก `VISION_MODE=remote`** (branch `feat/remote-vision`, รอ merge):
+  - Render เก็บภาพเข้าคิว `camera-samples/pending/` แล้วตอบ 202 · RAM ~100 MB (Linux 0.5 CPU, 300 ภาพ)
+  - โน้ตบุ๊กรัน `caffeinate -i node backend_node/scripts/local_vision_worker.js` → `processSnapshot` ชุดเดิม (ผลเหมือนเดิม ไม่ต้องวัดความแม่นใหม่) · M2 4 thread 0.144 วิ/ภาพ, RAM ~414 MB (`bench_vision.js`)
+  - ไม่แก้ firmware / ไม่มี migration / ไม่แก้หน้าเว็บ · ถอนกลับ = ลบ env `VISION_MODE` บน Render
+  - ข้อจำกัด: โน้ตบุ๊กต้องเปิด + มีเน็ตถึงจะเห็นผลบนเว็บทันที (ปิด = ภาพรอในคิว, Storage ฟรี 1 GB ≈ 3 วันที่รอบ 15 วิ) · worker ดึงภาพนับเป็น egress ของ Supabase (~330 MB/วันที่รอบ 15 วิ 24 ชม.) วันที่ไม่ได้เก็บข้อมูลจริงให้ตั้งรอบ 10 นาที
+  - ตอน server ล่ม กล่องส่งภาพแต่ละภาพค้าง ~31.5 วิ แล้วได้ 502 (Serial 27 พ.ย. 23:17–23:21) ใช้เน็ตตลอดและค่าเซ็นเซอร์ต้องรอ → firmware 1.6.3 (พักกล้องเมื่อได้ 5xx/timeout) เป็นงานเสริม ยังไม่ทำ
 
 ### Branch
 | branch | สถานะ |
@@ -131,7 +138,8 @@ git checkout main && git pull && git merge --no-edit feat/sht40-firmware && git 
 - [ ] ขอข้อมูลฟาร์มทาง LINE: รูปคอก, จุดปลั๊กไฟ, สัญญาณเน็ต, จำนวนวัว, เวลาให้อาหาร/รีดนม
 - [ ] จดราคาอุปกรณ์ทุกชิ้นที่ซื้อจริง (ทำตาราง BOM)
 - [ ] เช็กว่ากล้อง Dahua ใส่ microSD ได้ไหม (ไว้อัดวิดีโออ้างอิงวันที่ 7)
-- [ ] (ครั้งแรก 27 พ.ย. ไม่ผ่าน: server 502 ดูด้านบน) ซ้อมใหม่หลังแก้ server: เปลี่ยนรอบกล้องเป็น **15 วิ** ในหน้า Devices แล้ว**ซ้อม 1–2 ชม.** (เปิดเก็บทุกภาพ) → รัน `rehearsal_report.js` + `hardware_report.js` · ผ่าน = ภาพครบ ≥ 95%, ประมวลผลมัธยฐาน ≤ ~12 วิ · ไม่ผ่าน → ใช้รอบ 30 วิ
+- [ ] **merge `feat/remote-vision`** → Render → Environment เพิ่ม `VISION_MODE` = `remote` → บนโน้ตบุ๊ก `caffeinate -i node backend_node/scripts/local_vision_worker.js`
+- [ ] (ครั้งแรก 27 พ.ย. ไม่ผ่าน: server Out of memory ดูด้านบน) ซ้อมใหม่หลังเปิดโหมด remote + worker: เปลี่ยนรอบกล้องเป็น **15 วิ** ในหน้า Devices แล้ว**ซ้อม 1–2 ชม.** (เปิดเก็บทุกภาพ) → รัน `rehearsal_report.js` + `hardware_report.js` · ผ่าน = ภาพครบ ≥ 95%, ประมวลผลมัธยฐาน ≤ ~12 วิ · ไม่ผ่าน → ใช้รอบ 30 วิ
 - [ ] ลบแถวตัวอย่าง 3 แถวใน `reference_2026-11-30.csv`
 
 ### 30 พ.ย.–3 ธ.ค.
@@ -167,6 +175,8 @@ git checkout main && git pull && git merge --no-edit feat/sht40-firmware && git 
 | เทียบกับวิดีโอ ตามรอบถ่าย | `compare_video.js` (+ `docs/templates/video_annotation_template.csv`) |
 | เทียบเซ็นเซอร์กับเครื่องอ้างอิง | `compare_sensor.js` (+ `docs/templates/reference_readings_template.csv`) |
 | วัดผลโมเดล | `eval_counts.js` |
+| **YOLO บนโน้ตบุ๊ก** (Render ตั้ง `VISION_MODE=remote`) · `--once` = ทำคิวที่ค้างแล้วจบ | `local_vision_worker.js` |
+| วัดความเร็ว/RAM ของ YOLO บนเครื่องนี้ | `bench_vision.js` |
 | คัดลอกโค้ดติดตามวัวไปหน้าเว็บ | `sync_browser_tracking.js` |
 
 วิธีใช้ (argument ทั้งหมด) เขียนไว้ที่หัวไฟล์ของแต่ละสคริปต์ · ตัวอย่าง: `node backend_node/scripts/hardware_report.js --device ESP32-S3-01 --from "2026-12-07 08:00" --to "2026-12-07 16:00" --json out.json`

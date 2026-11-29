@@ -11,6 +11,8 @@
  * ตอบทันทีเพราะบน Render ฟรี (CPU 0.1) YOLO ใช้ ~30 วินาที/รูป ถ้าให้บอร์ดรอ HTTPS จะค้างนานและงานส่งเซ็นเซอร์ต้องรอตาม
  * เก็บภาพตัวอย่างชั่วโมงละ 1 รูป พร้อมผลของโมเดลกับภาพนั้น (services/cameraSamples.js)
  * โหมดเก็บภาพทุกภาพ (tb_devices.collect_until): เก็บทุกภาพ รวมภาพที่ประมวลผลไม่ทัน (กล่องไม่ส่งภาพที่ได้ 429 ซ้ำ)
+ * VISION_MODE=remote: ไม่รัน YOLO บน server แค่เก็บภาพเข้าคิว (services/visionQueue.js) ตอบ 202
+ *   แล้วเครื่องที่มี RAM พอรัน scripts/local_vision_worker.js ประมวลผลด้วย processSnapshot ชุดเดียวกัน
  */
 const express = require('express')
 const router = express.Router()
@@ -18,6 +20,7 @@ const db = require('../config/db')
 const { verifyDeviceKey } = require('../middleware/deviceAuthMiddleware')
 const { parseRecordedAt, checkTimeWindow } = require('../services/sensorIngest')
 const vision = require('../services/visionService')
+const visionQueue = require('../services/visionQueue')
 const {
     maybeSaveSample, saveLatest, buildSampleJson, buildCollectJson, saveCollectedImage, saveCollectedResult
 } = require('../services/cameraSamples')
@@ -101,6 +104,21 @@ router.post(
         const jpeg = req.body
         // ทุกภาพที่ถึง server (ขนาด เวลาถ่าย เวลาที่ได้รับ) ใช้คำนวณความครบ ปริมาณเน็ต และความหน่วง ไม่รอผล
         const frame = { deviceId: device.id, farmId: device.farmId, capturedAt, receivedAt, bytes: jpeg.length }
+
+        // VISION_MODE=remote: ไม่รัน YOLO บน server (RAM 512 MB ไม่พอ) เก็บภาพเข้าคิวให้ scripts/local_vision_worker.js
+        // โหมดเก็บภาพทุกภาพตัดสินตอน worker ประมวลผล จากเวลาที่ได้รับภาพ (ผลเหมือนตัดสินตอนนี้)
+        if (visionQueue.isRemote()) {
+            try {
+                await visionQueue.enqueue(jpeg, { capturedAt, farmId: device.farmId, deviceId: device.id, receivedAt })
+            } catch (err) {
+                console.error('[Camera] enqueue failed:', err.message)
+                recordFrame({ ...frame, status: 'busy' })
+                res.set('Retry-After', '60')
+                return res.status(503).json({ success: false, message: 'เก็บภาพเข้าคิวไม่สำเร็จ ลองใหม่ภายหลัง', ...next })
+            }
+            recordFrame({ ...frame, status: 'accepted' })
+            return res.status(202).json({ success: true, accepted: true, queued: true, captured_at: Math.floor(capturedAt.getTime() / 1000), ...next })
+        }
 
         if (!vision.canAccept()) {
             recordFrame({ ...frame, status: 'busy' })
@@ -203,10 +221,25 @@ const processSnapshot = async (device, capturedAt, jpeg, opts = {}) => {
     ])
 }
 
-// สถานะ worker (ไม่มีข้อมูลลับ)
-router.get('/status', (req, res) => res.json({ success: true, vision: vision.status() }))
+// ภาพจากคิว (VISION_MODE=remote) ที่ worker ดึงมา: meta = visionQueue.parseQueueName(...)
+// ตัดสินโหมดเก็บภาพทุกภาพจากเวลาที่ server ได้รับภาพ เหมือนตอนประมวลผลบน server
+const processQueued = async (meta, jpeg) => {
+    const settings = await getCameraSettings(meta.deviceId)
+    const collect = isCollecting(settings, meta.receivedAt)
+    const device = { id: meta.deviceId, farmId: meta.farmId, serial: null }
+    return processSnapshot(device, meta.capturedAt, jpeg, { collect, receivedAt: meta.receivedAt })
+}
 
-// เปิดให้สคริปต์ทดสอบเรียกได้โดยตรง (ไม่ใช่ route)
+// สถานะ worker / คิว (ไม่มีข้อมูลลับ)
+router.get('/status', async (req, res) => {
+    if (!visionQueue.isRemote()) return res.json({ success: true, mode: 'local', vision: vision.status() })
+    let pending = null
+    try { pending = await visionQueue.countPending() } catch (err) { console.warn('[Camera] count pending failed:', err.message) }
+    return res.json({ success: true, mode: 'remote', pending })
+})
+
+// เปิดให้สคริปต์ทดสอบ / worker เรียกได้โดยตรง (ไม่ใช่ route)
 router._processSnapshot = processSnapshot
+router._processQueued = processQueued
 
 module.exports = router
