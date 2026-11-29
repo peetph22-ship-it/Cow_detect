@@ -85,7 +85,7 @@ const size_t CAM_BUF_HEAP  = 200UL * 1024UL;   // บอร์ดที่ไม
 const unsigned long readInterval   = 2000;   // อ่านเซ็นเซอร์ทุก 2 วินาที
 const unsigned long sampleInterval = 15000;  // บันทึก/ส่งทุก 15 วินาที
 const unsigned long HEARTBEAT_MS = 5UL * 60UL * 1000UL;  // รายงานสถานะกล่องทุก 5 นาที
-const char* FW_VERSION = "1.6.2";  // 1.6.2: ค่าเซ็นเซอร์ไม่รอตอนกล้องส่งภาพ (เข้าคิวแทน กล้องหลีกให้), 1.6.1: ส่งค่าตามนาฬิกาคงที่ทุก 15 วิ (เดิมรอบละ 16 วิ), 1.6.0: SHT40 I2C + watchdog, 1.5.0: รอบถ่ายภาพตั้งจากหน้าเว็บได้ (next_interval_sec)
+const char* FW_VERSION = "1.6.3";  // 1.6.3: กล้องถ่ายตามนาฬิกาคงที่ (เดิมรอบละ ~15.7 วิ = ภาพขาด ~5%) + พักกล้องเมื่อ server ตอบ 5xx/ไม่ตอบ + รอส่งภาพไม่เกิน 15 วิ, 1.6.2: ค่าเซ็นเซอร์ไม่รอตอนกล้องส่งภาพ (เข้าคิวแทน กล้องหลีกให้), 1.6.1: ส่งค่าตามนาฬิกาคงที่ทุก 15 วิ (เดิมรอบละ 16 วิ), 1.6.0: SHT40 I2C + watchdog, 1.5.0: รอบถ่ายภาพตั้งจากหน้าเว็บได้ (next_interval_sec)
 
 // Watchdog: งานไหนค้างเกินนี้ (loop หรือกล้อง) = รีบูต ต้องนานกว่างานที่ช้าที่สุด (รอคิวเน็ต 60 วิ + ส่งภาพ 30 วิ)
 const uint32_t WDT_TIMEOUT_S = 180;
@@ -863,13 +863,17 @@ void applyServerInterval(const String& body) {
   }
 }
 
+// รอคำตอบการส่งภาพไม่เกิน 15 วิ: server ปกติตอบใน ~1 วิ (โหมด remote แค่เก็บภาพเข้าคิว)
+// เดิม 30 วิ ตอน server ล่ม Render ค้างไว้ ~30 วิแล้วตอบ 502 กล้องจึงถือเน็ตเกือบตลอด (Serial 27 พ.ย.)
+const uint16_t CAM_UPLOAD_TIMEOUT_MS = 15000;
+
 int camUpload(const uint8_t* buf, size_t len, uint32_t capturedAt) {
   WiFiClientSecure client;
   secureClient(client);
-  client.setHandshakeTimeout(20);
+  client.setHandshakeTimeout(15);
   HTTPClient http;
   if (!http.begin(client, camUploadUrl())) return -1;
-  http.setTimeout(30000);
+  http.setTimeout(CAM_UPLOAD_TIMEOUT_MS);
   http.addHeader("Content-Type", "image/jpeg");
   http.addHeader("X-Device-Serial", DEVICE_SERIAL);
   http.addHeader("X-Device-Key", DEVICE_KEY);
@@ -884,7 +888,23 @@ int camUpload(const uint8_t* buf, size_t len, uint32_t capturedAt) {
   return code;
 }
 
-void cameraRound(BufStream& bs) {
+// พักกล้องเมื่อ server ไม่พร้อม (5xx / ไม่ตอบ / ต่อไม่ได้): 30 วิ -> 1 -> 2 -> 5 นาที
+// ไม่ดึงภาพ ไม่ส่งภาพระหว่างพัก (ไม่เปลืองเน็ต 4G และไม่แย่งเน็ตค่าเซ็นเซอร์) server ตอบปกติ = กลับรอบเดิมทันที
+unsigned long camBackoffMs = 0;
+unsigned long camResumeAt = 0;
+bool camServerFailed(int up) { return up <= 0 || up >= 500; }
+void camAfterUpload(int up) {
+  if (camServerFailed(up)) {
+    camBackoffMs = camBackoffMs == 0 ? 30000UL : min(camBackoffMs * 2UL, 300000UL);
+    camResumeAt = millis() + camBackoffMs;
+    Serial.printf("[CAM] server not ready (%d) - pause camera %lu s\n", up, camBackoffMs / 1000UL);
+  } else {
+    camBackoffMs = 0;
+  }
+}
+
+// คืนผลการส่งภาพ (โค้ด HTTP, <=0 = ส่งไม่สำเร็จ) หรือ 0 ถ้าไม่ได้ส่ง (ดึงภาพจากกล้องไม่ได้ / เน็ตไม่ว่าง)
+int cameraRound(BufStream& bs) {
   uint32_t capturedAt = (uint32_t)time(nullptr);
   String challenge;
   int code = camGet("", false, &challenge, bs);
@@ -903,7 +923,7 @@ void cameraRound(BufStream& bs) {
     Serial.printf("[CAM] snapshot failed: code %d, %u bytes%s\n", code, (unsigned)bs.len,
                   (code == 200 && !jpeg) ? " (not JPEG)" : "");
     camStatus = CAM_ERR;
-    return;
+    return 0;
   }
 
   // ค่าเซ็นเซอร์รอส่งอยู่: ให้ loop() ส่งก่อน (รอไม่เกิน 20 วิ แล้วส่งภาพต่อ)
@@ -911,7 +931,7 @@ void cameraRound(BufStream& bs) {
   if (!netMutex || xSemaphoreTake(netMutex, pdMS_TO_TICKS(60000)) != pdTRUE) {
     Serial.println("[CAM] network busy, skip this round");
     camStatus = CAM_NET;
-    return;
+    return 0;
   }
   unsigned long t0 = millis();
   wdtFeed();
@@ -921,6 +941,8 @@ void cameraRound(BufStream& bs) {
   if (up > 0) lastServerOkMs = millis();
   Serial.printf("[CAM] snapshot %u KB -> upload %d (%lu ms)\n", (unsigned)(bs.len / 1024), up, millis() - t0);
   camStatus = (up == 202) ? CAM_OK : CAM_NET;
+  camAfterUpload(up);
+  return up;
 }
 
 void cameraTask(void*) {
@@ -941,11 +963,15 @@ void cameraTask(void*) {
   esp_task_wdt_add(nullptr);  // งานกล้องค้าง = watchdog รีบูต
   for (;;) {
     wdtFeed();
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    vTaskDelay(pdMS_TO_TICKS(200));  // เช็กถี่ 0.2 วิ (เดิม 1 วิ ทำให้รอบยืดออกไปอีกถึง 1 วิ)
     if (WiFi.status() != WL_CONNECTED || !timeSynced()) continue;
-    if (!first && millis() - lastShot < camIntervalMs) continue;
+    unsigned long now = millis();
+    if (camBackoffMs && (long)(now - camResumeAt) < 0) continue;  // กำลังพักเพราะ server ไม่พร้อม
+    if (!first && now - lastShot < camIntervalMs) continue;
+    // ตามนาฬิกาคงที่: ขยับกำหนดไปทีละรอบ ไม่ใช่ "เวลาที่เริ่มรอบนี้จริง" (เดิมได้รอบละ ~15.7 วิ = ภาพ 229/240 ต่อชม., ซ้อม 29 พ.ย.)
+    // ช้าเกิน 2 รอบ (เพิ่งพัก/เพิ่งต่อเน็ตได้/เพิ่งเปลี่ยนรอบ) เริ่มนับใหม่จากตอนนี้
+    lastShot = (first || now - lastShot >= 2 * camIntervalMs) ? now : lastShot + camIntervalMs;
     first = false;
-    lastShot = millis();
     cameraRound(bs);
     lastCamRoundMs = millis();
   }

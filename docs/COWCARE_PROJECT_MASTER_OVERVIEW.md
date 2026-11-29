@@ -17,7 +17,7 @@
 
 ```text
 [1. ชั้นอุปกรณ์หน้างานในโรงเรือน (Barn Edge Layer)]
- ├── 📦 กล่องเซ็นเซอร์ ESP32-S3 (Firmware v1.6.2) + หัววัด SHT40 (I2C) + จอ TFT ST7789
+ ├── 📦 กล่องเซ็นเซอร์ ESP32-S3 (Firmware v1.6.3) + หัววัด SHT40 (I2C) + จอ TFT ST7789
  │    ├── อ่านค่าอุณหภูมิ/ความชื้น ──► ส่ง HTTPS POST (ตรวจใบรับรองจริง + X-Device-Key)
  │    ├── เก็บข้อมูลลงแฟลชในบอร์ด (/q.bin บน LittleFS) เมื่อเน็ตหลุด และทยอยส่งเมื่อเน็ตกลับมา
  │    ├── ส่งรายงานสถานะกล่อง (Heartbeat) ทุก 5 นาที (ปกติ / เซ็นเซอร์เสีย / ข้อมูลค้างส่ง / ออฟไลน์)
@@ -49,7 +49,7 @@
 | **Frontend Web App** | Nuxt 3 (SPA Mode), Vuetify, ApexCharts | `https://cow-detect.pages.dev` | 🟢 Online (ทดสอบในบ้านแล้ว) |
 | **Cloud Backend API** | Node.js, Express 5, ONNX Runtime Worker | `https://cow-detect-zea6.onrender.com` | 🟢 Online (ทดสอบในบ้านแล้ว) |
 | **Cloud Database** | Supabase PostgreSQL + Private Storage | `aws-0-ap-southeast-2.pooler.supabase.com` | 🟢 Online 24/7 |
-| **IoT Sensor Box** | ESP32-S3 (v1.6.2) + SHT40 (I2C) | HTTPS (Root CA) + `X-Device-Key` + LittleFS Queue | 🟢 ทดสอบในบ้านแล้ว |
+| **IoT Sensor Box** | ESP32-S3 (v1.6.3) + SHT40 (I2C) | HTTPS (Root CA) + `X-Device-Key` + LittleFS Queue | 🟢 ทดสอบในบ้านแล้ว |
 | **IP Camera (CCTV)** | Dahua `DH-IPC-HFW2231TP-ZAS-S2` | ESP32 ดึงภาพตามรอบที่ตั้ง (15–60 วิ) ผ่าน HTTP Digest ในแลน | 🟢 ทดสอบในบ้านแล้ว |
 | **Vision AI Worker** | YOLO26m ONNX (`best.onnx` บน Node Worker) | ตัดกรอบซ้อนแบบ Class-Agnostic NMS (1 ตัว = 1 กรอบ) | 🟢 ทดสอบกับชุดภาพ 203 ภาพแล้ว |
 | **3-Day THI Forecast** | Open-Meteo ECMWF + Farm Sensor Bias (`hybrid-ecmwf-bias-v1`) | ปรับค่าเพี้ยนมัธยฐานจากเซ็นเซอร์ฟาร์ม 3–14 วัน | 🟢 ทดสอบย้อนหลัง 354 วัน (WMO 48327) |
@@ -58,7 +58,7 @@
 
 ## 🔌 3. รายละเอียดอุปกรณ์ฮาร์ดแวร์ในระบบ (Hardware Specifications)
 
-### 3.1 กล่องตรวจวัดสภาพแวดล้อม (ESP32-S3 Sensor Box — Firmware v1.6.2)
+### 3.1 กล่องตรวจวัดสภาพแวดล้อม (ESP32-S3 Sensor Box — Firmware v1.6.3)
 * **ไมโครคอนโทรลเลอร์:** ESP32-S3 เชื่อมต่อ Wi-Fi ส่งข้อมูลแบบ **HTTPS ที่ตรวจใบรับรองจริง (Root CA)** และบังคับใช้ **`X-Device-Key`** (อุปกรณ์ที่ไม่มีคีย์ไม่สามารถส่งข้อมูลเข้าระบบได้)
 * **หัววัดอุณหภูมิ-ความชื้น:** **Sensirion SHT40** ต่อ I2C (SDA = GPIO11, SCL = GPIO12, ไฟ 3.3 V) ความแม่นยำตามสเปก $\pm 0.2^\circ\text{C}$ / $\pm 1.8\%\text{ RH}$ · firmware ตรวจรุ่นชิปจริงตอนบูต (SHT4x/SHT3x/AHT/HTU21) แล้วรายงานรุ่นและ serial ขึ้น heartbeat (บอร์ดทดสอบตรวจพบ `sht4x` ที่ 0x44) · มี **heater ในชิป** ไล่ไอน้ำเมื่อ RH ≥ 95% นาน 10 นาที · มี watchdog และกู้ Wi-Fi/รีบูตเองเมื่อ server ไม่ตอบ 15/30 นาที (หัววัดเดิม XY-MD02 เสียแล้ว จึงเปลี่ยนมาใช้ SHT40)
 * **ระบบสำรองข้อมูลเมื่อเน็ตหลุด (Store-and-Forward):** เก็บข้อมูลลงไฟล์ `/q.bin` บนหน่วยความจำแฟลช LittleFS ในบอร์ด (สูงสุด 2 MB) พร้อมประทับเวลาจริงจาก NTP (`time.navy.mi.th`) เมื่ออินเทอร์เน็ตกลับมาจะทยอยส่งข้อมูลย้อนหลังเข้าเซิร์ฟเวอร์โดยไม่ซ้ำ

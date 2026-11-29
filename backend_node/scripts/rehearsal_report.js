@@ -283,7 +283,7 @@ const printReport = (r) => {
         const shown = r.camera.missing_gaps.slice(0, 8).map(gapText).join(', ')
         L(`  ช่วงที่ขาด: ${shown}${r.camera.missing_gaps.length > 8 ? ` และอีก ${r.camera.missing_gaps.length - 8} ช่วง` : ''}`)
     }
-    L('เวลาประมวลผลต่อภาพ (บน server)')
+    L('เวลาประมวลผลต่อภาพ (บน server หรือโน้ตบุ๊กที่รัน local_vision_worker.js)')
     const t = (s) => s.n ? `มัธยฐาน ${s.median} วิ · p90 ${s.p90} วิ · สูงสุด ${s.max} วิ (${s.n} ภาพ)` : 'ไม่มีข้อมูล (ภาพก่อน deploy เวอร์ชันนี้ไม่ได้บันทึกเวลา)'
     L(`  ในโมเดล: ${t(r.processing.model)}`)
     L(`  ตั้งแต่รับภาพจนได้ผล (รวมรอคิว): ${t(r.processing.end_to_end)}`)

@@ -9,7 +9,7 @@
  * ความต่อเนื่องของกล่อง การรีบูตและสาเหตุ สัญญาณ Wi-Fi หน่วยความจำ (tb_device_heartbeats)
  * ความครบและความหน่วงของค่าเซ็นเซอร์ ค่าที่ส่งย้อนหลังจากคิว (tb_sensor_readings.received_at)
  * ความครบของภาพ ภาพที่ server ยุ่ง ขนาดภาพ ปริมาณเน็ตต่อวัน ความหน่วงภาพ (tb_camera_frames)
- * เวลาประมวลผลภาพบน server (cctv_behavior_telemetry.detections.timing_ms)
+ * เวลาประมวลผลภาพ บน server หรือโน้ตบุ๊ก (VISION_MODE=remote) (cctv_behavior_telemetry.detections.timing_ms)
  * ต้องรัน migrations/20261125_hardware_evidence_log.sql ก่อนเก็บข้อมูล (ข้อมูลก่อนหน้านั้นไม่มีตัวเลขเหล่านี้)
  */
 const fs = require('fs')
@@ -113,7 +113,7 @@ const print = (r, from, to) => {
         L(`  จากถ่ายภาพถึง server ได้รับ: ${sec(F.delay_sec)}`)
     }
     if (r.processing) {
-        L('\n4) เวลาประมวลผลภาพบน server')
+        L('\n4) เวลาประมวลผลภาพ (server หรือโน้ตบุ๊กที่รัน local_vision_worker.js)')
         L(`  ในโมเดล: ${sec(r.processing.model_sec)}`)
         L(`  ตั้งแต่รับภาพจนได้ผล (รวมรอคิว): ${sec(r.processing.end_to_end_sec)}`)
     }

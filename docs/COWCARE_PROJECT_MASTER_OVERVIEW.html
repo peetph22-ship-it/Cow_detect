@@ -85,7 +85,7 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 <h2 id="สถาปตยกรรมระบบและสถานะการ-deploy-ปจจบน-system-architecture">🏛️ 2. สถาปัตยกรรมระบบและสถานะการ Deploy ปัจจุบัน (System Architecture)</h2>
 <p>ระบบออกแบบให้ทำงานที่ฟาร์มได้โดย <strong>ไม่ต้องตั้งคอมพิวเตอร์ทิ้งไว้ที่โรงเรือน</strong> ใช้เพียงกล่องเซ็นเซอร์ ESP32-S3 และกล้องวงจรปิดเชื่อมกับอินเทอร์เน็ตที่ฟาร์ม ส่งข้อมูลขึ้นเซิร์ฟเวอร์ Cloud ตลอด 24 ชั่วโมง:</p>
 <pre class="text"><code>[1. ชั้นอุปกรณ์หน้างานในโรงเรือน (Barn Edge Layer)]
- ├── 📦 กล่องเซ็นเซอร์ ESP32-S3 (Firmware v1.6.1) + หัววัด SHT40 (I2C) + จอ TFT ST7789
+ ├── 📦 กล่องเซ็นเซอร์ ESP32-S3 (Firmware v1.6.3) + หัววัด SHT40 (I2C) + จอ TFT ST7789
  │    ├── อ่านค่าอุณหภูมิ/ความชื้น ──► ส่ง HTTPS POST (ตรวจใบรับรองจริง + X-Device-Key)
  │    ├── เก็บข้อมูลลงแฟลชในบอร์ด (/q.bin บน LittleFS) เมื่อเน็ตหลุด และทยอยส่งเมื่อเน็ตกลับมา
  │    ├── ส่งรายงานสถานะกล่อง (Heartbeat) ทุก 5 นาที (ปกติ / เซ็นเซอร์เสีย / ข้อมูลค้างส่ง / ออฟไลน์)
@@ -146,7 +146,7 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 </tr>
 <tr>
 <td style="text-align: left;"><strong>IoT Sensor Box</strong></td>
-<td style="text-align: left;">ESP32-S3 (v1.6.1) + SHT40 (I2C)</td>
+<td style="text-align: left;">ESP32-S3 (v1.6.3) + SHT40 (I2C)</td>
 <td style="text-align: left;">HTTPS (Root CA) + <code>X-Device-Key</code> + LittleFS Queue</td>
 <td style="text-align: center;">🟢 ทดสอบในบ้านแล้ว</td>
 </tr>
@@ -174,7 +174,7 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 </section>
 <section id="s3">
 <h2 id="รายละเอยดอปกรณฮารดแวรในระบบ-hardware-specifications">🔌 3. รายละเอียดอุปกรณ์ฮาร์ดแวร์ในระบบ (Hardware Specifications)</h2>
-<h3 id="กลองตรวจวดสภาพแวดลอม-esp32-s3-sensor-box-firmware-v1.6.1">3.1 กล่องตรวจวัดสภาพแวดล้อม (ESP32-S3 Sensor Box — Firmware v1.6.1)</h3>
+<h3 id="กลองตรวจวดสภาพแวดลอม-esp32-s3-sensor-box-firmware-v1.6.3">3.1 กล่องตรวจวัดสภาพแวดล้อม (ESP32-S3 Sensor Box — Firmware v1.6.3)</h3>
 <ul>
 <li><strong>ไมโครคอนโทรลเลอร์:</strong> ESP32-S3 เชื่อมต่อ Wi-Fi ส่งข้อมูลแบบ <strong>HTTPS ที่ตรวจใบรับรองจริง (Root CA)</strong> และบังคับใช้ <strong><code>X-Device-Key</code></strong> (อุปกรณ์ที่ไม่มีคีย์ไม่สามารถส่งข้อมูลเข้าระบบได้)</li>
 <li><strong>หัววัดอุณหภูมิ-ความชื้น:</strong> <strong>Sensirion SHT40</strong> ต่อ I2C (SDA = GPIO11, SCL = GPIO12, ไฟ 3.3 V) ความแม่นยำตามสเปก <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>±</mi><msup><mn>0.2</mn><mo>∘</mo></msup><mtext mathvariant="normal">C</mtext></mrow><annotation encoding="application/x-tex">\pm 0.2^\circ\text{C}</annotation></semantics></math> / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>±</mi><mn>1.8</mn><mi>%</mi><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> RH</mtext></mrow></mrow><annotation encoding="application/x-tex">\pm 1.8\%\text{ RH}</annotation></semantics></math> · firmware ตรวจรุ่นชิปจริงตอนบูต (SHT4x/SHT3x/AHT/HTU21) แล้วรายงานรุ่นและ serial ขึ้น heartbeat (บอร์ดทดสอบตรวจพบ <code>sht4x</code> ที่ 0x44) · มี <strong>heater ในชิป</strong> ไล่ไอน้ำเมื่อ RH ≥ 95% นาน 10 นาที · มี watchdog และกู้ Wi-Fi/รีบูตเองเมื่อ server ไม่ตอบ 15/30 นาที (หัววัดเดิม XY-MD02 เสียแล้ว จึงเปลี่ยนมาใช้ SHT40)</li>
@@ -380,7 +380,7 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 <h2 id="ขอจำกดปจจบนและแผนงานระยะถดไป-limitations-deferred-roadmap">⚠️ 10. ข้อจำกัดปัจจุบันและแผนงานระยะถัดไป (Limitations &amp; Deferred Roadmap)</h2>
 <h3 id="ขอจำกดทตองทราบในระยะปจจบน">ข้อจำกัดที่ต้องทราบในระยะปัจจุบัน</h3>
 <ol type="1">
-<li><strong>สถานะการทดสอบ:</strong> ระบบทั้งหมดผ่านการทดสอบการทำงานในบ้านแล้ว (SHT40 + firmware 1.6.x ทำงานบนโต๊ะ (รอบเซ็นเซอร์ 15 วิตามนาฬิกาคงที่ตั้งแต่ 1.6.1)) แต่ยังไม่ได้ติดตั้งในโรงเรือนจริง · กำหนดไปฟาร์ม <strong>6–7 ธ.ค. 2569</strong> · รายละเอียดแผนอยู่ที่ <code>docs/PROJECT_PLAN.md</code> และ <code>docs/HANDOFF.md</code></li>
+<li><strong>สถานะการทดสอบ:</strong> ระบบทั้งหมดผ่านการทดสอบการทำงานในบ้านแล้ว (SHT40 + firmware 1.6.x ทำงานบนโต๊ะ (รอบเซ็นเซอร์ 15 วิตามนาฬิกาคงที่ตั้งแต่ 1.6.1 · ค่าเซ็นเซอร์ไม่รอตอนกล้องส่งภาพตั้งแต่ 1.6.2)) แต่ยังไม่ได้ติดตั้งในโรงเรือนจริง · กำหนดไปฟาร์ม <strong>6–7 ธ.ค. 2569</strong> · รายละเอียดแผนอยู่ที่ <code>docs/PROJECT_PLAN.md</code> และ <code>docs/HANDOFF.md</code></li>
 <li><strong>ความแม่นยำของเซ็นเซอร์:</strong> ใช้ค่าความคลาดเคลื่อนตามสเปกโรงงานของชิป SHT40 (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>±</mi><msup><mn>0.2</mn><mo>∘</mo></msup><mtext mathvariant="normal">C</mtext><mi>/</mi><mo>±</mo><mn>1.8</mn><mi>%</mi><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> RH</mtext></mrow></mrow><annotation encoding="application/x-tex">\pm 0.2^\circ\text{C} / \pm 1.8\%\text{ RH}</annotation></semantics></math>) ยังไม่ได้เทียบกับเครื่องวัดอ้างอิง · มีเครื่องมือ <code>compare_sensor.js</code> พร้อมแล้ว จะวัดช่วงทดสอบ 24 ชม. ที่บ้าน (30 พ.ย.–3 ธ.ค.) และที่ฟาร์ม 6–7 ธ.ค.</li>
 <li><strong>ความแม่นยำของระบบพยากรณ์ 3 วัน:</strong> ตัวเลข <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mtext mathvariant="normal">MAE </mtext><mspace width="0.333em"></mspace></mrow><mn>0.69</mn><mi>/</mi><mn>0.78</mn><mi>/</mi><mn>0.88</mn></mrow><annotation encoding="application/x-tex">\text{MAE } 0.69 / 0.78 / 0.88</annotation></semantics></math> วัดกับสถานีอุตุนิยมวิทยากลางแจ้งสนามบินเชียงใหม่ (WMO 48327) ส่วนความแม่นยำในโรงเรือนจริงจะต้องวัดซ้ำหลังติดตั้งอย่างน้อย 2 สัปดาห์</li>
 <li><strong>ความแม่นยำของโมเดลกล้อง:</strong> เทรนจากชุดภาพต่างประเทศ จึงต้องอาศัยระบบเก็บภาพรายชั่วโมงที่สร้างไว้เพื่อนำมานับเทียบและ Fine-tune ด้วยภาพโรงเรือนไทยจริง</li>
