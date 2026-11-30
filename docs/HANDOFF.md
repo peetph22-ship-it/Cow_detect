@@ -7,6 +7,9 @@
 
 ## 0. เริ่มงานในบัญชีใหม่ยังไง
 
+> **1 ธ.ค. 2569:** มอบงานให้ AI agent ตัวอื่น (Antigravity/Gemini) ระหว่างรอ quota ของ Claude ดู `docs/AGENT_TASKS.md` (งาน A–D) · agent ตัวอื่นอ่านกติกาจาก `AGENTS.md` · กลับมาแล้วตรวจงานที่ agent ทำก่อน merge
+
+
 1. merge branch `docs/handoff` เข้า `main` (คำสั่งอยู่ข้อ 5) ไฟล์นี้กับ `CLAUDE.md` จะได้อยู่บน `main`
 2. เปิด Claude Code ในโฟลเดอร์ `testYOLO26` ด้วยบัญชีใหม่ `CLAUDE.md` จะถูกโหลดเองทุก session
 3. ประโยคแรกที่พิมพ์ได้เลย: **"อ่าน docs/HANDOFF.md แล้วสรุปว่างานต่อไปคืออะไร"**
