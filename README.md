@@ -138,6 +138,7 @@ $$\text{THI} = (1.8 \times T + 32) - (0.55 - 0.0055 \times \text{RH}) \times (1.
   * **เน็ตมหาวิทยาลัยบางที่บล็อก DNS ของ Supabase pooler** (worker เขียนผลไม่ได้) → ใช้ hotspot มือถือ หรือตั้ง DNS เป็น 1.1.1.1 · ไม่ตั้ง `VISION_MODE` = รัน YOLO บน server แบบเดิม
 * **4 ท่า:** `drinking`, `feeding`, `lying down`, `standing` — NMS ไม่ดูท่า (`conf 0.25`, `IoU 0.70`) วัว 1 ตัว = 1 กรอบ
 * **ย่อภาพแบบยืดเต็มกรอบ (`RESIZE_MODE = 'stretch'`)** ให้ตรงกับภาพฝึก (Roboflow "Stretch") ใช้แบบเดียวกันทั้งเซิร์ฟเวอร์และหน้า simulator
+* **ส่งออก CSV:** ทั้งคอกรายภาพ (เวลา, จำนวนวัวแต่ละท่า, % นอน, อุณหภูมิ/ความชื้น/THI ณ เวลาภาพ) ที่หน้า farm_detail ใต้กราฟ % โคนอนพัก · วัวรายตัว (รายภาพ/รายช่วง) ที่การ์ดพฤติกรรมวัวรายตัว
 * **เก็บกรอบวัวทุกตัวทุกภาพ** (`cctv_behavior_telemetry.detections`) เพื่อเลือกวัวย้อนหลัง แก้ตัวกลางทาง และใช้เป็นข้อมูลฝึกโมเดลต่อ แต่หน้า farm_detail **แสดงเฉพาะวัวเป้าหมาย**
 
 ### 5.2 ติดตามวัว 1 ตัว (`cowTargetTracker.js`, `cowTracking.js`, `cowBehaviorTimeline.js`)

@@ -4,20 +4,22 @@
     <!-- 🟢 Header Section -->
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 animate-fade-up">
       <div>
-        <h1 class="text-[32px] md:text-[40px] font-black text-[#142820] tracking-tight leading-tight mb-2 flex items-center gap-3">
+        <h1
+          class="text-[32px] md:text-[40px] font-black text-[#142820] tracking-tight leading-tight mb-2 flex items-center gap-3">
           จัดการอุปกรณ์ IoT & กล้อง
-          <span class="px-3 py-1 bg-[#D87939]/10 text-[#D87939] rounded-[12px] text-xs font-bold uppercase tracking-wider border border-[#D87939]/20">
+          <span
+            class="px-3 py-1 bg-[#D87939]/10 text-[#D87939] rounded-[12px] text-xs font-bold uppercase tracking-wider border border-[#D87939]/20">
             Hardware & Edge AI
           </span>
         </h1>
         <p class="text-[#718078] text-[15px] font-medium max-w-2xl">
-          ตรวจสอบสถานะการเชื่อมต่อ ฮาร์ดแวร์เซ็นเซอร์ตรวจวัดสิ่งแวดล้อม (ESP32-S3 + SHT40) และกล้อง CCTV ปัญญาประดิษฐ์ในเครือข่ายฟาร์มโคนม
+          ตรวจสอบสถานะการเชื่อมต่อ ฮาร์ดแวร์เซ็นเซอร์ตรวจวัดสิ่งแวดล้อม (ESP32-S3 + SHT40) และกล้อง CCTV
+          ปัญญาประดิษฐ์ในเครือข่ายฟาร์มโคนม
         </p>
       </div>
 
       <div class="flex items-center gap-3">
-        <button
-          @click="openAddModal"
+        <button @click="openAddModal"
           class="bg-[#142820] hover:bg-[#1C362B] text-white px-6 py-3.5 rounded-[20px] font-bold shadow-[0_8px_20px_rgba(20,40,32,0.15)] hover:shadow-[0_12px_25px_rgba(20,40,32,0.25)] hover:-translate-y-0.5 transition-all duration-300 flex items-center gap-2.5 text-sm cursor-pointer">
           <v-icon icon="mdi-plus" size="18" />
           <span>ลงทะเบียนอุปกรณ์ใหม่</span>
@@ -27,10 +29,9 @@
 
     <!-- 🟢 Summary Stats Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-up delay-100">
-      
+
       <!-- Total Devices -->
-      <div 
-        @click="filterType = 'all'"
+      <div @click="filterType = 'all'"
         class="bg-white/80 backdrop-blur-xl rounded-[28px] p-6 border border-[#E4E8E5] shadow-[0_8px_30px_rgba(20,40,32,0.03)] hover:-translate-y-1 hover:shadow-md transition-all duration-300 cursor-pointer"
         :class="{ 'ring-2 ring-[#142820] bg-white': filterType === 'all' }">
         <div class="flex items-center justify-between mb-4">
@@ -47,8 +48,7 @@
       </div>
 
       <!-- Online Devices -->
-      <div 
-        @click="filterType = 'online'"
+      <div @click="filterType = 'online'"
         class="bg-white/80 backdrop-blur-xl rounded-[28px] p-6 border border-[#E4E8E5] shadow-[0_8px_30px_rgba(20,40,32,0.03)] hover:-translate-y-1 hover:shadow-md transition-all duration-300 cursor-pointer"
         :class="{ 'ring-2 ring-emerald-600 bg-white': filterType === 'online' }">
         <div class="flex items-center justify-between mb-4">
@@ -65,8 +65,7 @@
       </div>
 
       <!-- Offline Devices -->
-      <div 
-        @click="filterType = 'offline'"
+      <div @click="filterType = 'offline'"
         class="bg-white/80 backdrop-blur-xl rounded-[28px] p-6 border border-[#E4E8E5] shadow-[0_8px_30px_rgba(20,40,32,0.03)] hover:-translate-y-1 hover:shadow-md transition-all duration-300 cursor-pointer"
         :class="{ 'ring-2 ring-amber-600 bg-white': filterType === 'offline' }">
         <div class="flex items-center justify-between mb-4">
@@ -83,8 +82,7 @@
       </div>
 
       <!-- Camera / Vision AI -->
-      <div 
-        @click="filterType = 'camera'"
+      <div @click="filterType = 'camera'"
         class="bg-white/80 backdrop-blur-xl rounded-[28px] p-6 border border-[#E4E8E5] shadow-[0_8px_30px_rgba(20,40,32,0.03)] hover:-translate-y-1 hover:shadow-md transition-all duration-300 cursor-pointer"
         :class="{ 'ring-2 ring-[#D87939] bg-white': filterType === 'camera' }">
         <div class="flex items-center justify-between mb-4">
@@ -103,15 +101,12 @@
     </div>
 
     <!-- 🟢 Filter & Search Controls -->
-    <div class="bg-white/80 backdrop-blur-xl rounded-[24px] p-4 border border-[#E4E8E5] flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
+    <div
+      class="bg-white/80 backdrop-blur-xl rounded-[24px] p-4 border border-[#E4E8E5] flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
       <div class="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
-        <button
-          v-for="tab in filterTabs"
-          :key="tab.value"
-          @click="filterType = tab.value"
-          class="px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer"
-          :class="filterType === tab.value 
-            ? 'bg-[#142820] text-white shadow-xs' 
+        <button v-for="tab in filterTabs" :key="tab.value" @click="filterType = tab.value"
+          class="px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer" :class="filterType === tab.value
+            ? 'bg-[#142820] text-white shadow-xs'
             : 'text-[#5A6B63] hover:bg-[#F2F4F2] hover:text-[#142820]'">
           {{ tab.label }}
           <span class="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px]"
@@ -123,20 +118,18 @@
 
       <div class="relative w-full md:w-72">
         <v-icon icon="mdi-magnify" size="18" class="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#718078]" />
-        <input
-          v-model="searchQuery"
-          type="text"
-          placeholder="ค้นหาชื่ออุปกรณ์, Serial, ฟาร์ม..."
-          class="w-full pl-10 pr-4 py-2 bg-[#F6F7F5] border border-[#E4E8E5] rounded-xl text-xs font-medium text-[#142820] focus:outline-none focus:border-[#142820] focus:bg-white transition-all"
-        />
+        <input v-model="searchQuery" type="text" placeholder="ค้นหาชื่ออุปกรณ์, Serial, ฟาร์ม..."
+          class="w-full pl-10 pr-4 py-2 bg-[#F6F7F5] border border-[#E4E8E5] rounded-xl text-xs font-medium text-[#142820] focus:outline-none focus:border-[#142820] focus:bg-white transition-all" />
       </div>
     </div>
 
     <!-- 🟢 Devices Data Table -->
-    <div class="bg-white rounded-[28px] border border-[#E4E8E5] shadow-[0_8px_30px_rgba(20,40,32,0.03)] overflow-hidden">
-      
+    <div
+      class="bg-white rounded-[28px] border border-[#E4E8E5] shadow-[0_8px_30px_rgba(20,40,32,0.03)] overflow-hidden">
+
       <div v-if="isLoading" class="p-16 text-center">
-        <div class="w-10 h-10 border-4 border-[#142820] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+        <div class="w-10 h-10 border-4 border-[#142820] border-t-transparent rounded-full animate-spin mx-auto mb-3">
+        </div>
         <p class="text-xs font-bold text-[#718078]">กำลังโหลดข้อมูลอุปกรณ์...</p>
       </div>
 
@@ -145,9 +138,9 @@
           <v-icon icon="mdi-memory-off" size="32" />
         </div>
         <h3 class="text-base font-bold text-[#142820] mb-1">ไม่พบข้อมูลอุปกรณ์</h3>
-        <p class="text-xs text-[#718078] max-w-sm mx-auto mb-4">ไม่มีอุปกรณ์ตรงตามเงื่อนไขการค้นหา คุณสามารถกดลงทะเบียนอุปกรณ์ใหม่ได้ทันที</p>
-        <button
-          @click="openAddModal"
+        <p class="text-xs text-[#718078] max-w-sm mx-auto mb-4">ไม่มีอุปกรณ์ตรงตามเงื่อนไขการค้นหา
+          คุณสามารถกดลงทะเบียนอุปกรณ์ใหม่ได้ทันที</p>
+        <button @click="openAddModal"
           class="px-4 py-2 bg-[#142820] text-white rounded-xl text-xs font-bold hover:bg-[#1C362B] transition-all cursor-pointer">
           ลงทะเบียนอุปกรณ์แรก
         </button>
@@ -156,7 +149,8 @@
       <div v-else class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
-            <tr class="border-b border-[#E4E8E5] bg-[#F6F7F5]/50 text-[11px] font-bold text-[#718078] uppercase tracking-wider">
+            <tr
+              class="border-b border-[#E4E8E5] bg-[#F6F7F5]/50 text-[11px] font-bold text-[#718078] uppercase tracking-wider">
               <th class="py-4 px-6">ชื่ออุปกรณ์ / Serial Number</th>
               <th class="py-4 px-6">ประเภท</th>
               <th class="py-4 px-6">ฟาร์ม & โรงเรือนที่ติดตั้ง</th>
@@ -166,28 +160,24 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-[#E4E8E5]/80 text-xs">
-            <tr 
-              v-for="device in filteredDevices" 
-              :key="device.id_devices"
+            <tr v-for="device in filteredDevices" :key="device.id_devices"
               class="hover:bg-[#F6F7F5]/60 transition-colors">
-              
+
               <!-- Device Name & Serial -->
               <td class="py-4 px-6">
                 <div class="flex items-center gap-3">
-                  <div 
-                    class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                  <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                     :class="device.type === 'camera' ? 'bg-[#D87939]/10 text-[#D87939]' : 'bg-[#142820]/5 text-[#142820]'">
                     <v-icon :icon="device.type === 'camera' ? 'mdi-cctv' : 'mdi-chip'" size="20" />
                   </div>
                   <div>
                     <div class="font-bold text-[#142820] text-sm">{{ device.name_devices }}</div>
                     <div class="flex items-center gap-1.5 mt-0.5">
-                      <span class="font-mono text-[11px] text-[#718078] font-bold bg-[#F6F7F5] px-2 py-0.5 rounded border border-[#E4E8E5]">
+                      <span
+                        class="font-mono text-[11px] text-[#718078] font-bold bg-[#F6F7F5] px-2 py-0.5 rounded border border-[#E4E8E5]">
                         {{ device.serial_no }}
                       </span>
-                      <button 
-                        @click="copySerial(device.serial_no)"
-                        title="คัดลอก Serial No" 
+                      <button @click="copySerial(device.serial_no)" title="คัดลอก Serial No"
                         class="text-[#718078] hover:text-[#142820] cursor-pointer">
                         <v-icon icon="mdi-content-copy" size="13" />
                       </button>
@@ -198,14 +188,12 @@
 
               <!-- Type -->
               <td class="py-4 px-6">
-                <span 
-                  v-if="device.type === 'camera'"
+                <span v-if="device.type === 'camera'"
                   class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#D87939]/10 text-[#D87939] border border-[#D87939]/20 inline-flex items-center gap-1">
                   <v-icon icon="mdi-camera-iris" size="13" />
                   กล้อง AI (YOLO26)
                 </span>
-                <span 
-                  v-else
+                <span v-else
                   class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#142820]/5 text-[#142820] border border-[#142820]/15 inline-flex items-center gap-1">
                   <v-icon icon="mdi-thermometer-lines" size="13" />
                   เซ็นเซอร์สภาพแวดล้อม
@@ -215,8 +203,7 @@
               <!-- Farm & Barn -->
               <td class="py-4 px-6">
                 <div v-if="device.id_farms">
-                  <NuxtLink 
-                    :to="`/Admin/farms/farm_detail-${device.id_farms}`" 
+                  <NuxtLink :to="`/Admin/farms/farm_detail-${device.id_farms}`"
                     class="font-bold text-[#142820] hover:text-[#D87939] text-decoration-none flex items-center gap-1">
                     {{ device.name_farms }}
                     <v-icon icon="mdi-arrow-top-right" size="13" />
@@ -233,30 +220,32 @@
               <!-- Connection Status -->
               <td class="py-4 px-6">
                 <div class="space-y-1">
-                  <span 
-                    class="px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5"
-                    :class="device.computed_status === 'online' 
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
-                      : 'bg-stone-100 text-stone-600 border border-stone-200'">
-                    <span 
-                      class="w-1.5 h-1.5 rounded-full"
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5" :class="device.computed_status === 'online'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-stone-100 text-stone-600 border border-stone-200'">
+                    <span class="w-1.5 h-1.5 rounded-full"
                       :class="device.computed_status === 'online' ? 'bg-emerald-500 animate-ping' : 'bg-stone-400'">
                     </span>
                     {{ device.computed_status === 'online' ? 'ออนไลน์ (Online)' : 'ออฟไลน์ (Offline)' }}
                   </span>
                   <!-- สถานะกล่องจาก heartbeat -->
-                  <div v-if="device.health_summary" class="text-[11px] leading-snug" :class="healthClass(device.health_summary.status)">
+                  <div v-if="device.health_summary" class="text-[11px] leading-snug"
+                    :class="healthClass(device.health_summary.status)">
                     {{ device.health_summary.message }}
                   </div>
-                  <div v-if="device.health_summary && !device.is_camera && device.health_summary.fw_version" class="text-[10px] text-[#718078] tabular-nums">
+                  <div v-if="device.health_summary && !device.is_camera && device.health_summary.fw_version"
+                    class="text-[10px] text-[#718078] tabular-nums">
                     fw {{ device.health_summary.fw_version }}
-                    <template v-if="device.health_summary.rssi != null"> · Wi-Fi {{ device.health_summary.rssi }} dBm ({{ device.health_summary.signal }})</template>
-                    <template v-if="device.health_summary.queue"> · ค้าง {{ device.health_summary.queue }} ค่า</template>
-                    <template v-if="device.health_summary.uptime_h != null"> · เปิดมา {{ device.health_summary.uptime_h }} ชม.</template>
+                    <template v-if="device.health_summary.rssi != null"> · Wi-Fi {{ device.health_summary.rssi }} dBm
+                      ({{ device.health_summary.signal }})</template>
+                    <template v-if="device.health_summary.queue"> · ค้าง {{ device.health_summary.queue }}
+                      ค่า</template>
+                    <template v-if="device.health_summary.uptime_h != null"> · เปิดมา {{ device.health_summary.uptime_h
+                      }} ชม.</template>
                   </div>
-                  <div v-for="w in device.health_summary?.warnings || []" :key="w" class="text-[10px] text-amber-700">⚠ {{ w }}</div>
-                  <button
-                    v-if="device.collect?.active"
+                  <div v-for="w in device.health_summary?.warnings || []" :key="w" class="text-[10px] text-amber-700">⚠
+                    {{ w }}</div>
+                  <button v-if="device.collect?.active"
                     class="mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1 cursor-pointer hover:bg-emerald-100"
                     @click="openCollect(device)">
                     <v-icon icon="mdi-image-multiple" size="12" />
@@ -271,8 +260,7 @@
                   :class="isStaleReading(device) ? 'opacity-50' : ''">
                   <div class="bg-[#F6F7F5] px-2 py-1 rounded-lg border border-[#E4E8E5] text-center">
                     <div class="text-[9px] text-[#718078] font-bold uppercase">THI</div>
-                    <div 
-                      class="font-extrabold text-xs"
+                    <div class="font-extrabold text-xs"
                       :class="{ severe: 'text-rose-600', moderate: 'text-orange-600', mild: 'text-amber-600', normal: 'text-emerald-700' }[getRiskLevel(device.thi)] || 'text-[#718078]'">
                       {{ device.thi }}
                     </div>
@@ -299,23 +287,18 @@
               <!-- Actions -->
               <td class="py-4 px-6 text-right">
                 <div class="flex items-center justify-end gap-2">
-                  <button
-                    v-if="!device.is_camera"
-                    @click="openCollect(device)"
+                  <button v-if="!device.is_camera" @click="openCollect(device)"
                     class="p-2 rounded-xl transition-colors cursor-pointer"
                     :class="device.collect?.active ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100' : 'text-[#718078] hover:text-[#142820] hover:bg-[#F2F4F2]'"
-                    title="เก็บภาพทุกภาพ (วันดูหน้างาน / วันเก็บข้อมูล)"
-                    aria-label="เก็บภาพทุกภาพ">
+                    title="เก็บภาพทุกภาพ (วันดูหน้างาน / วันเก็บข้อมูล)" aria-label="เก็บภาพทุกภาพ">
                     <v-icon icon="mdi-image-multiple-outline" size="16" />
                   </button>
-                  <button
-                    @click="openEditModal(device)"
+                  <button @click="openEditModal(device)"
                     class="p-2 rounded-xl text-[#718078] hover:text-[#142820] hover:bg-[#F2F4F2] transition-colors cursor-pointer"
-                    :title="device.is_camera ? 'ตั้งรอบถ่ายภาพ (ที่กล่องของฟาร์มนี้)' : 'แก้ไขอุปกรณ์'">
+                    :title="device.is_camera ? 'แก้ไขข้อมูลกล้อง' : 'แก้ไขอุปกรณ์'">
                     <v-icon icon="mdi-pencil-outline" size="16" />
                   </button>
-                  <button 
-                    @click="confirmDelete(device)"
+                  <button @click="confirmDelete(device)"
                     class="p-2 rounded-xl text-rose-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
                     title="ลบอุปกรณ์">
                     <v-icon icon="mdi-trash-can-outline" size="16" />
@@ -333,7 +316,7 @@
     <!-- 🟢 Modal: Add / Edit Device -->
     <v-dialog v-model="showDeviceModal" max-width="520" persistent>
       <div class="bg-white rounded-[32px] overflow-hidden shadow-2xl border border-[#E4E8E5] font-sans">
-        
+
         <div class="h-2 bg-[#142820] w-full"></div>
 
         <div class="p-6 md:p-8 space-y-5">
@@ -346,8 +329,7 @@
                 {{ isEditMode ? 'ปรับปรุงการตั้งค่าและฟาร์มที่ผูกกับฮาร์ดแวร์' : 'เพิ่มบอร์ดเซ็นเซอร์หรือกล้อง AI เข้าสู่เครือข่าย CowCare AI' }}
               </p>
             </div>
-            <button 
-              @click="showDeviceModal = false"
+            <button @click="showDeviceModal = false"
               class="w-8 h-8 rounded-full bg-[#F6F7F5] text-[#718078] hover:bg-[#E4E8E5] flex items-center justify-center cursor-pointer">
               <v-icon icon="mdi-close" size="16" />
             </button>
@@ -356,30 +338,20 @@
           <form @submit.prevent="saveDevice" class="space-y-4">
             <div>
               <label class="block text-xs font-bold text-[#142820] mb-1.5">ชื่ออุปกรณ์ *</label>
-              <input
-                v-model="formDevice.name_devices"
-                type="text"
-                required
+              <input v-model="formDevice.name_devices" type="text" required
                 placeholder="เช่น ESP32-S3 โรงเรือน 1, กล้อง AI ซองนอน A"
-                class="w-full px-4 py-2.5 bg-[#F6F7F5] border border-[#E4E8E5] rounded-xl text-xs font-medium text-[#142820] focus:outline-none focus:border-[#142820] focus:bg-white"
-              />
+                class="w-full px-4 py-2.5 bg-[#F6F7F5] border border-[#E4E8E5] rounded-xl text-xs font-medium text-[#142820] focus:outline-none focus:border-[#142820] focus:bg-white" />
             </div>
 
             <div>
               <label class="block text-xs font-bold text-[#142820] mb-1.5">Serial Number (MAC/UID) *</label>
-              <input
-                v-model="formDevice.serial_no"
-                type="text"
-                required
-                placeholder="เช่น ESP32-S3-01, CAM-BARN-02"
-                class="w-full px-4 py-2.5 bg-[#F6F7F5] border border-[#E4E8E5] rounded-xl text-xs font-mono font-bold text-[#142820] focus:outline-none focus:border-[#142820] focus:bg-white uppercase"
-              />
+              <input v-model="formDevice.serial_no" type="text" required placeholder="เช่น ESP32-S3-01, CAM-BARN-02"
+                class="w-full px-4 py-2.5 bg-[#F6F7F5] border border-[#E4E8E5] rounded-xl text-xs font-mono font-bold text-[#142820] focus:outline-none focus:border-[#142820] focus:bg-white uppercase" />
             </div>
 
             <div>
               <label class="block text-xs font-bold text-[#142820] mb-1.5">ประเภทอุปกรณ์</label>
-              <select
-                v-model="formDevice.type"
+              <select v-model="formDevice.type"
                 class="w-full px-4 py-2.5 bg-[#F6F7F5] border border-[#E4E8E5] rounded-xl text-xs font-medium text-[#142820] focus:outline-none focus:border-[#142820] focus:bg-white">
                 <option value="env_sensor">เซ็นเซอร์สิ่งแวดล้อม (ESP32-S3 + SHT40)</option>
                 <option value="camera">กล้อง CCTV / Vision AI (YOLO26m พฤติกรรมโค)</option>
@@ -388,14 +360,10 @@
 
             <div>
               <label class="block text-xs font-bold text-[#142820] mb-1.5">ผูกกับฟาร์ม</label>
-              <select
-                v-model="formDevice.id_farms"
+              <select v-model="formDevice.id_farms"
                 class="w-full px-4 py-2.5 bg-[#F6F7F5] border border-[#E4E8E5] rounded-xl text-xs font-medium text-[#142820] focus:outline-none focus:border-[#142820] focus:bg-white">
                 <option :value="null">-- ยังไม่ระบุฟาร์ม (Unassigned) --</option>
-                <option 
-                  v-for="farm in farmOptions" 
-                  :key="farm.id_farms" 
-                  :value="farm.id_farms">
+                <option v-for="farm in farmOptions" :key="farm.id_farms" :value="farm.id_farms">
                   {{ farm.name_farms }} ({{ farm.barn_unit || 'โรงเรือน 1' }})
                 </option>
               </select>
@@ -403,27 +371,23 @@
 
             <div v-if="isEditMode">
               <label class="block text-xs font-bold text-[#142820] mb-1.5">ถ่ายภาพจากกล้องทุก</label>
-              <select
-                v-model="formDevice.camera_interval_sec"
+              <select v-model="formDevice.camera_interval_sec"
                 class="w-full px-4 py-2.5 bg-[#F6F7F5] border border-[#E4E8E5] rounded-xl text-xs font-medium text-[#142820] focus:outline-none focus:border-[#142820] focus:bg-white">
                 <option v-for="o in CAMERA_INTERVALS" :key="String(o.value)" :value="o.value">{{ o.label }}</option>
               </select>
               <p class="text-[11px] text-[#718078] mt-1.5 leading-relaxed">
-                กล่องจะใช้รอบใหม่หลังส่งภาพครั้งถัดไป ไม่ต้องไปแฟลชที่ฟาร์ม (เฟิร์มแวร์ 1.5.0 ขึ้นไป<template v-if="formDevice.fw_version"> · กล่องนี้ {{ formDevice.fw_version }}</template>)
+                กล่องจะใช้รอบใหม่หลังส่งภาพครั้งถัดไป ไม่ต้องไปแฟลชที่ฟาร์ม (เฟิร์มแวร์ 1.5.0 ขึ้นไป<template
+                  v-if="formDevice.fw_version"> · กล่องนี้ {{ formDevice.fw_version }}</template>)
                 · server ฟรีทันที่ 1 นาที (30 วินาทีเฉียดฉิว) ส่วน 15 วินาทีต้องใช้ Render 0.5 CPU ไม่งั้นภาพจะถูกข้าม
               </p>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3">
-              <button
-                type="button"
-                @click="showDeviceModal = false"
+              <button type="button" @click="showDeviceModal = false"
                 class="px-4 py-2.5 rounded-xl text-xs font-bold text-[#718078] hover:bg-[#F2F4F2] cursor-pointer">
                 ยกเลิก
               </button>
-              <button
-                type="submit"
-                :disabled="isSubmitting"
+              <button type="submit" :disabled="isSubmitting"
                 class="px-6 py-2.5 rounded-xl text-xs font-bold bg-[#142820] hover:bg-[#1C362B] text-white flex items-center gap-2 cursor-pointer disabled:opacity-50">
                 <v-icon v-if="!isSubmitting" icon="mdi-check" size="16" />
                 <span>{{ isSubmitting ? 'กำลังบันทึก...' : 'บันทึกอุปกรณ์' }}</span>
@@ -435,11 +399,12 @@
       </div>
     </v-dialog>
 
+    <!-- 🟢 Modal: แก้ไขข้อมูลกล้อง (ชื่อ, IP, ยี่ห้อ, ผู้ใช้กล้อง) ฟอร์มเดียวกับหน้ารายละเอียดฟาร์ม -->
+    <AddCameraModal v-model="showCameraModal" :farm-id="editingCamera?.farm_id || ''" :camera="editingCamera"
+      @updated="onCameraUpdated" @update:model-value="v => { if (!v) editingCamera = null }" />
+
     <!-- 🟢 Modal: เก็บภาพทุกภาพ -->
-    <CollectModeDialog
-      v-model="showCollect"
-      :device="collectDevice"
-      @changed="fetchDevices"
+    <CollectModeDialog v-model="showCollect" :device="collectDevice" @changed="fetchDevices"
       @edit-interval="editIntervalFromCollect" />
 
   </div>
@@ -451,6 +416,7 @@ import axios from 'axios'
 import { getNodeApiBase } from '../../API/baseAPI'
 import { getRiskLevel } from '~/utils/heatStress'
 import CollectModeDialog from '~/components/Admin/cctv/CollectModeDialog.vue'
+import AddCameraModal from '~/components/Admin/cctv/AddCameraModal.vue'
 
 const Admin = `${getNodeApiBase()}/Admin`
 
@@ -518,8 +484,8 @@ const totalDevices = computed(() => devices.value.length)
 const isStaleReading = (d) => d.reading_age_min != null && d.reading_age_min > 10
 const ageText = (min) => min < 1 ? 'เมื่อสักครู่'
   : min < 60 ? `${min} นาทีที่แล้ว`
-  : min < 1440 ? `${Math.floor(min / 60)} ชม. ${min % 60} นาทีที่แล้ว`
-  : `${Math.floor(min / 1440)} วันที่แล้ว`
+    : min < 1440 ? `${Math.floor(min / 60)} ชม. ${min % 60} นาทีที่แล้ว`
+      : `${Math.floor(min / 1440)} วันที่แล้ว`
 const onlineCount = computed(() => devices.value.filter(d => d.computed_status === 'online').length)
 const healthClass = (st) => ({ ok: 'text-emerald-700', sensor_fault: 'text-rose-700 font-semibold', backlog: 'text-amber-700', offline: 'text-rose-700' }[st] || 'text-[#718078]')
 const offlineCount = computed(() => totalDevices.value - onlineCount.value)
@@ -566,16 +532,26 @@ const openAddModal = () => {
   showDeviceModal.value = true
 }
 
+// กล้อง: แก้ข้อมูลกล้องด้วยฟอร์มกล้อง (PUT /farms/:farmId/cameras/:id)
+// เดิมเปิดฟอร์มของกล่อง ESP32 ในฟาร์มเดียวกันแทน (เพราะรอบถ่ายภาพตั้งที่กล่อง) ผู้ใช้จึงเห็นชื่อ ESP32 ในฟอร์มกล้อง (30 พ.ย.)
+// รอบถ่ายภาพยังตั้งที่ปุ่มแก้ไขของกล่องเซ็นเซอร์ (หรือในหน้าต่างเก็บภาพทุกภาพ)
+const showCameraModal = ref(false)
+const editingCamera = ref(null)
+const onCameraUpdated = async () => {
+  showCameraModal.value = false
+  editingCamera.value = null
+  await fetchDevices()
+}
+
 const openEditModal = (dev) => {
-  // กล้องไม่มีค่าให้แก้ในหน้านี้: กล่องของฟาร์มเดียวกันเป็นตัวดึงภาพ รอบถ่ายภาพจึงตั้งที่กล่อง
-  // (เดิมส่งรหัสกล้องไปแก้ tb_devices จึงขึ้น "ไม่พบอุปกรณ์ที่ต้องการแก้ไข")
   if (dev.is_camera) {
-    const box = devices.value.find(d => !d.is_camera && d.id_farms && d.id_farms === dev.id_farms)
-    if (!box) {
-      alert('ยังไม่มีกล่องเซ็นเซอร์ผูกกับฟาร์มของกล้องนี้ รอบถ่ายภาพตั้งที่กล่อง ส่วนข้อมูลกล้อง (IP/รหัส) แก้ที่หน้ารายละเอียดฟาร์ม')
+    if (!dev.camera?.farm_id) {
+      alert('กล้องนี้ยังไม่ผูกกับฟาร์ม แก้ไขข้อมูลกล้องได้ที่หน้ารายละเอียดฟาร์ม')
       return
     }
-    dev = box
+    editingCamera.value = dev.camera
+    showCameraModal.value = true
+    return
   }
   isEditMode.value = true
   formDevice.value = {

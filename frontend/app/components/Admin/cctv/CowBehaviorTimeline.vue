@@ -33,15 +33,16 @@
     <!-- เลือกวัวที่จะติดตาม (คลิกจากภาพล่าสุดหรือภาพย้อนหลัง) -->
     <CowTargetPicker :farm-id="farmId" @changed="onTargetChanged" />
 
-    <!-- ส่งออกข้อมูลวัวตัวนี้ทั้งวัน (เปิดด้วย Excel ได้) -->
-    <div v-if="data?.cow" class="flex flex-wrap items-center gap-2">
+    <!-- ส่งออกข้อมูลวัวตัวนี้ทั้งวัน (เปิดด้วย Excel ได้) · ยังไม่ได้เลือกวัว = ปุ่มกดไม่ได้ พร้อมบอกเหตุผล -->
+    <div class="flex flex-wrap items-center gap-2">
       <span class="text-xs font-bold text-[#4e6057]">ส่งออก CSV วันที่ {{ date }}:</span>
       <button v-for="k in [{ key: 'snapshots', label: 'รายภาพ (ทุกภาพ + THI)' }, { key: 'bouts', label: 'รายช่วงพฤติกรรม' }]" :key="k.key" type="button"
         class="px-3 py-1.5 rounded-lg text-xs font-bold border border-[#e5ece9] bg-white text-[#24433a] hover:border-[#24433a]/40 cursor-pointer disabled:opacity-50 flex items-center gap-1"
-        :disabled="exporting === k.key" @click="exportCsv(k.key)">
+        :disabled="!data?.cow || exporting === k.key" :title="data?.cow ? '' : 'เลือกวัวที่จะติดตามก่อน'" @click="exportCsv(k.key)">
         <v-icon icon="mdi-file-delimited-outline" size="14" />{{ exporting === k.key ? 'กำลังสร้างไฟล์...' : k.label }}
       </button>
       <span v-if="exportError" class="text-xs font-bold text-rose-600">{{ exportError }}</span>
+      <span v-else-if="!data?.cow && !isLoading" class="text-[11px] text-[#718078]">เลือกวัวที่จะติดตามก่อน จึงส่งออกได้</span>
     </div>
 
     <div v-if="isLoading" class="h-[260px] flex items-center justify-center text-[#718078] bg-[#f8faf9] rounded-2xl animate-pulse">
@@ -51,10 +52,31 @@
 
     <div v-else-if="error" class="py-8 text-center text-sm font-bold text-rose-600 bg-rose-50 rounded-2xl">{{ error }}</div>
 
-    <div v-else-if="!bouts.length" class="py-10 flex flex-col items-center justify-center text-center text-[#718078] bg-[#f8faf9] rounded-2xl">
-      <v-icon icon="mdi-chart-timeline" size="44" class="text-[#a6b5aa] mb-2" />
-      <p class="text-sm font-bold">{{ data?.note_th || 'ยังไม่มีข้อมูล' }}</p>
-      <p v-if="!data?.cow" class="text-xs mt-1">เมื่อเริ่มติดตามวัวผ่านกล้อง กราฟจะแสดงที่นี่</p>
+    <!-- ยังไม่มีช่วงพฤติกรรม (ยังไม่เลือกวัว / ไม่เจอวัวในวันนี้): แสดงกราฟเปล่าแกนเวลาทั้งวัน + THI เดิม ไม่ซ่อนกราฟ -->
+    <div v-else-if="!bouts.length" class="space-y-3">
+      <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1 px-1">
+        <div v-for="r in LINE_ROWS" :key="r.key" class="flex items-baseline gap-2">
+          <span class="inline-block w-4 h-[3px] rounded-full self-center" :style="{ background: r.color }"></span>
+          <span class="text-xs font-bold text-[#718078]">{{ r.label }}</span>
+          <span class="text-lg font-black text-[#a6b5aa]">—</span>
+        </div>
+      </div>
+      <div class="relative">
+        <ClientOnly>
+          <ApexChart v-if="data?.window" type="line" height="260" :options="emptyLineOptions" :series="emptyLineSeries" />
+          <template #fallback><div class="h-[260px] bg-[#f8faf9] rounded-2xl"></div></template>
+        </ClientOnly>
+        <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
+          <div class="bg-white/90 rounded-2xl px-4 py-3 border border-[#e5ece9] shadow-xs">
+            <p class="text-sm font-bold text-[#4e6057]">{{ data?.note_th || 'ยังไม่มีข้อมูล' }}</p>
+            <p class="text-xs mt-1 text-[#718078]">{{ data?.cow ? 'กราฟจะขึ้นเมื่อพบวัวตัวนี้ในภาพ' : 'กด "เลือกวัวที่จะติดตาม" แล้วคลิกวัวบนภาพ กราฟจะขึ้นที่นี่' }}</p>
+          </div>
+        </div>
+      </div>
+      <ClientOnly>
+        <ApexChart v-if="thiSeries[0].data.length" type="line" height="170" :options="thiOptions" :series="thiSeries" />
+        <p v-else class="text-xs text-center text-[#718078] py-2">วันนี้ไม่มีข้อมูล THI จากเซ็นเซอร์</p>
+      </ClientOnly>
     </div>
 
     <template v-else>
@@ -468,6 +490,21 @@ const lineSeries = computed(() => {
   })
 })
 const lineChartSeries = computed(() => lineSeries.value.map(r => ({ name: r.label, data: r.data })))
+// กราฟเปล่า (ยังไม่มีช่วงพฤติกรรม): แกนเวลาทั้งวันและแกนชั่วโมงเหมือนกราฟจริง จุดเดียวที่เวลาเริ่มวันค่า 0 ให้ ApexCharts วาดแกน
+const emptyLineSeries = computed(() => LINE_ROWS.map(r => ({ name: r.label, data: data.value?.window ? [{ x: bkk(data.value.window.from), y: 0 }] : [] })))
+const emptyLineOptions = computed(() => ({
+  chart: { fontFamily: 'inherit', toolbar: { show: false }, zoom: { enabled: false }, animations: { enabled: false } },
+  colors: LINE_ROWS.map(r => r.color),
+  stroke: { width: 2 },
+  markers: { size: 0 },
+  dataLabels: { enabled: false },
+  legend: { show: false },
+  tooltip: { enabled: false },
+  xaxis: xaxis.value,
+  yaxis: { min: 0, max: 8, tickAmount: 4, labels: { minWidth: AXIS_LABEL_WIDTH, maxWidth: AXIS_LABEL_WIDTH, formatter: (v) => (v ? `${Math.round(v)} ชม.` : '0'), style: { fontSize: '11px', colors: '#718078' } } },
+  grid: { borderColor: '#eef2f0', xaxis: { lines: { show: false } }, padding: { right: PLOT_PAD_RIGHT } },
+  noData: { text: '' }
+}))
 // แกนตั้งเป็นชั่วโมงเต็ม ขีดละ 2 ชม. (เกิน 8 ชม. ขีดละ 4 ชม.)
 const lineAxis = computed(() => {
   const top = Math.max(0, ...lineSeries.value.map(r => r.data[r.data.length - 1]?.y || 0))
