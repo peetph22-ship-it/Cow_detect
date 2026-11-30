@@ -119,6 +119,7 @@
 3. **ภาพ:** `POST /api/camera/snapshot` (JPEG ≤ 2 MB) → `tb_camera_frames` → YOLO → `cctv_behavior_telemetry` → ติดตามวัวเป้าหมาย → `tb_cow_behavior_observations` · โหมดเก็บทุกภาพเก็บภาพลง Storage ไว้ทำ dataset
    - **ใช้จริง: `VISION_MODE=remote`** (29 พ.ย.) server เก็บภาพเข้าคิว `camera-samples/pending/<เวลาถ่าย>_<farm>_<device>_<เวลารับ ms>.jpg` แล้วตอบ 202 (เก็บไม่ได้ = 503 กล่องข้ามภาพ) → โน้ตบุ๊กรัน `scripts/local_vision_worker.js` จองภาพเก่าสุดก่อน (ย้ายไป `processing/` ได้ครั้งเดียว worker 2 ตัวจึงไม่ทำภาพซ้ำ, เครื่องละ 1 ตัวด้วยไฟล์ล็อก, ค้างเกิน 10 นาทีคืนเข้าคิว) → `processSnapshot` ชุดเดียวกับ server → ลบ (พลาด 3 ครั้ง → `pending-failed/` · เน็ต/ฐานข้อมูลล่มไม่นับ รอแล้วทำต่อ · มีผลแล้วไม่ทำซ้ำ)
    - เหตุผล: Render แพ็ก 0.5 CPU / 512 MB รัน YOLO26m แล้ว Out of memory ซ้ำ (27–28 พ.ย. ทั้งรอบ 15 และ 60 วิ ภาพเข้า 45% / 83%) · โหมด remote: RAM ของ server ~100 MB (Linux 0.5 CPU, 300 ภาพ) · โน้ตบุ๊ก M2 4 thread 0.144 วิ/ภาพ, RAM ~414 MB (`bench_vision.js`)
+   - worker รันบนเครื่อง cloud ได้ด้วย (`deploy/worker/push_to_server.sh` → systemd `cowcare-worker` บน Ubuntu 24.04, เป้าหมาย Oracle Always Free Sydney) จะได้ไม่ต้องเปิดโน้ตบุ๊ก
    - ไม่ตั้ง `VISION_MODE` = YOLO บน worker thread ของ server แบบเดิม (คิว 2 ภาพ เกินคิวตอบ "ยุ่ง" และข้ามภาพนั้น)
 4. **หน้าเว็บ:** farm_detail ดึง `/api/Admin/farms/:id/latest` ทุก 15 วิ (หยุดเมื่อแท็บซ่อน) และผลกล้องทุก ~1 นาที
 

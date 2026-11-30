@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CowCare AI: ความคืบหน้าสำหรับคุยกับอาจารย์ (30 พ.ย. 2569)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: เอกสารคอลัมน์เดียว ส่วนไทยสำหรับอาจารย์ + ส่วนอังกฤษสำหรับคัดลอกลง paper */
+:root {
+  --bg: #f5f6f3; --paper: #ffffff; --ink: #18241f; --muted: #56655e; --line: #dde3dc;
+  --accent: #2f6b55; --accent-soft: #e5efe9; --todo-bg: #fdf3dc; --todo-ink: #7a5208;
+  --code-bg: #eef1ec;
+  --f-display: "Anuphan", "IBM Plex Sans Thai", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg:#121815; --paper:#19211d; --ink:#e6ece8; --muted:#9fb0a7; --line:#2c3832; --accent:#7fc4a5; --accent-soft:#213229; --todo-bg:#2f2614; --todo-ink:#f0c97a; --code-bg:#222c27; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg:#121815; --paper:#19211d; --ink:#e6ece8; --muted:#9fb0a7; --line:#2c3832; --accent:#7fc4a5; --accent-soft:#213229; --todo-bg:#2f2614; --todo-ink:#f0c97a; --code-bg:#222c27; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.75;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; }
+main { max-width: 880px; margin: 0 auto; display: grid; gap: 24px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; line-height: 1.35; margin: 0; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); } h2 { font-size: 1.4rem; } h3 { font-size: 1.1rem; margin-top: 6px; }
+p { margin: 0; }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 22px clamp(16px, 4vw, 30px); display: grid; gap: 12px; min-width: 0; }
+.eyebrow { font-family: var(--f-mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.lede { color: var(--muted); max-width: 68ch; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: .92rem; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--f-display); font-weight: 600; background: var(--accent-soft); }
+tr:last-child td { border-bottom: 0; }
+code { font-family: var(--f-mono); font-size: .85em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.todo { background: var(--todo-bg); color: var(--todo-ink); font-weight: 600; padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+.formula { font-family: var(--f-mono); background: var(--code-bg); padding: 10px 14px; border-radius: 8px; overflow-x: auto; font-size: .9rem; }
+.en { font-family: var(--f-body); }
+.en p, .en li { max-width: 72ch; }
+pre.mermaid { background: var(--paper); margin: 0; overflow-x: auto; text-align: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; font-size: .95rem; }
+footer { color: var(--muted); font-size: .85rem; text-align: center; }
+nav ol { columns: 2; column-gap: 28px; } @media (max-width: 560px) { nav ol { columns: 1; } }
+nav a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+nav a:hover, nav a:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+.flow { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; font-family:var(--f-display); font-size:.92rem; }
+.flow span:not([aria-hidden]) { background:var(--accent-soft); border-radius:99px; padding:3px 12px; }
+.flow span[aria-hidden] { color:var(--muted); }
+th.r, td.r { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+tr.total td { font-weight:700; border-top:2px solid var(--line); }
+tr.muted td { color:var(--muted); }
+details.spec { border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+details.spec summary { cursor:pointer; font-family:var(--f-display); font-weight:600; }
+details.spec ul { margin-top:8px; font-size:.92rem; }
+ol.refs { gap: 6px; } ol.refs li { font-size: .9rem; } ol.refs a { color: var(--accent); word-break: break-all; }
+
+img { max-width: 100%; height: auto; background: #fff; border-radius: 8px; }
+figure { margin: 0; display: grid; gap: 6px; } figcaption { color: var(--muted); font-size: .85rem; }
+blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; }
+@media print { body { background: #fff; padding: 0; } section { break-inside: auto; } nav { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<header style="display:grid;gap:10px">
+  <h1>CowCare AI: ความคืบหน้าสำหรับคุยกับอาจารย์ (30 พ.ย. 2569)</h1>
+<p>เป้าหมาย: เปเปอร์งานประชุมวิชาการนานาชาติ (ส่งก่อนสิ้นปี 2569) <strong>เน้นฮาร์ดแวร์</strong> · เก็บข้อมูลจริงที่ฟาร์ม <strong>6 ธ.ค. (วันทดลอง) และ 7 ธ.ค. (วันจริง)</strong> · หยุดแก้โค้ด 5 ธ.ค.</p>
+<p>ตัวเลขทุกตัวในเอกสารนี้มาจากสคริปต์ใน repo ที่รันซ้ำได้ (ชื่อสคริปต์อยู่ในวงเล็บ) และเป็นการทดสอบ<strong>ที่บ้าน</strong> ยังไม่ใช่ข้อมูลฟาร์ม</p>
+
+</header>
+<nav aria-label="สารบัญ"><section>
+  <h2 style="font-size:1.05rem">สารบัญ</h2>
+  <ol><li><a href="#s1">1. สรุปสั้น</a></li><li><a href="#s2">2. สิ่งที่ทำเสร็จแล้ว</a></li><li><a href="#s3">3. การตัดสินใจที่อยากให้อาจารย์รับทราบ: ย้าย YOLO ออกจาก cloud</a></li><li><a href="#s4">4. สิ่งที่ยังขาด / ปัญหาที่เหลือ</a></li><li><a href="#s5">5. ตัวเลขโมเดลที่ต้องพูดให้ตรง</a></li><li><a href="#s6">6. เรื่องที่อยากขอความเห็นจากอาจารย์</a></li><li><a href="#s7">7. แผนต่อจากนี้</a></li></ol>
+</section></nav>
+<section id="s1">
+<h2 id="สรปสน">1. สรุปสั้น</h2>
+<ul>
+<li><strong>ระบบครบทั้งเส้นทางแล้ว:</strong> กล่อง ESP32 (เซ็นเซอร์ SHT40 + ดึงภาพจากกล้อง) → server → YOLO ตรวจท่าวัว → หน้าเว็บ (กราฟทั้งคอก + ติดตามวัวรายตัว)</li>
+<li><strong>ซ้อมที่บ้านผ่าน</strong> เมื่อกล่องได้ไฟจาก USB: 1 ชม. ไม่รีบูต ค่าเซ็นเซอร์ครบ 100% ภาพเข้า 99.6% ที่รอบ 15 วินาที</li>
+<li><strong>เปลี่ยนสถาปัตยกรรม:</strong> ย้าย YOLO ออกจาก cloud มารันบนโน้ตบุ๊ก เพราะ server 512 MB หน่วยความจำไม่พอ (หัวข้อ 3)</li>
+<li><strong>ยังขาด 3 เรื่องหลักก่อนไปฟาร์ม:</strong> (1) ไฟเลี้ยงกล่องจากอะแดปเตอร์ 12 V ทำให้รีบูตวน (2) ยังไม่เคยทดสอบกับวัวจริงจากกล้องตัวนี้ (3) ยังไม่ได้วัดความแม่นเซ็นเซอร์เทียบเครื่องอ้างอิง (ยังไม่ได้ซื้อ)</li>
+</ul>
+</section>
+<section id="s2">
+<h2 id="สงททำเสรจแลว">2. สิ่งที่ทำเสร็จแล้ว</h2>
+<p><strong>ฮาร์ดแวร์และ firmware (ESP32-S3, firmware 1.6.4)</strong></p>
+<ul>
+<li>เซ็นเซอร์ SHT40 (I2C) อ่านทุก 2 วินาที ส่งค่าตามนาฬิกาคงที่ทุก 15 วินาที เก็บในคิวบน flash เมื่อเน็ตหลุดแล้วส่งย้อนหลัง</li>
+<li>ดึงภาพนิ่งจากกล้อง Dahua ในวงแลน ส่งขึ้น server ตามรอบที่ตั้งจากหน้าเว็บ (ทุก 15.00 วินาทีพอดี ตั้งแต่ 1.6.3)</li>
+<li>กู้ตัวเอง: watchdog, รีบูตเมื่อ server ไม่ตอบ 30 นาที, พักกล้องเมื่อ server ล่ม (ไม่เปลืองเน็ต), ใช้เวลาหลังซิงก์ NTP เท่านั้น, heater กันหยดน้ำเกาะ</li>
+<li>ลดกำลังส่ง Wi-Fi ตามความแรงสัญญาณ (ลดไฟกระชาก)</li>
+</ul>
+<p><strong>ผลทดสอบที่บ้าน</strong></p>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>ทดสอบ</th>
+<th>ผล</th>
+<th>หลักฐาน</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>บนโต๊ะ 24 ชม. (26–27 พ.ย., เซ็นเซอร์อย่างเดียว)</td>
+<td>heartbeat 288/288, รีบูต 0, ความหน่วงมัธยฐาน 1.8 วินาที</td>
+<td><code>hardware_report.js</code></td>
+</tr>
+<tr>
+<td>ซ้อมรอบ 15 วินาที + YOLO บนโน้ตบุ๊ก (29 พ.ย. 13:05–14:05)</td>
+<td>เซ็นเซอร์ 240/240, ภาพ 229/240 (95.4%), YOLO 0.2 วินาที/ภาพ, รับภาพจนได้ผลมัธยฐาน 5.2 วินาที</td>
+<td><code>rehearsal_report.js</code>, <code>hardware_report.js</code></td>
+</tr>
+<tr>
+<td>1 ชม. บนไฟ USB (29 พ.ย. 20:17–21:17, firmware 1.6.3)</td>
+<td>รีบูต 0, เซ็นเซอร์ 240/240, ภาพ 239/240 (99.6%)</td>
+<td><code>hardware_report.js</code></td>
+</tr>
+<tr>
+<td>ทดสอบส่องจอโน้ตบุ๊กที่เปิดวิดีโอวัว</td>
+<td>ตรวจเจอ 1–4 ตัว กรอบขึ้นหน้าเว็บ (เช็กเส้นทางเท่านั้น ไม่ใช่ความแม่น)</td>
+<td>-</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>ซอฟต์แวร์</strong></p>
+<ul>
+<li>หน้าเว็บ: ภาพล่าสุดพร้อมกรอบวัวทุกตัว, กราฟ % โคนอนพักรายชั่วโมงทั้งคอก, ติดตามวัวเป้าหมาย 1 ตัว (คลิกเลือก) เป็นไทม์ไลน์ นอน/ยืน/กิน/เดิน พร้อม THI ของแต่ละช่วง</li>
+<li>เก็บกรอบวัวทุกภาพเป็น JSON แทนวิดีโอ · โหมดเก็บทุกภาพสำหรับวันฟาร์ม · รายงานฮาร์ดแวร์อัตโนมัติ</li>
+<li>ปริมาณเน็ตจริงที่รอบ 15 วินาที: ภาพละ ~51 KB → <strong>วันฟาร์ม 8 ชม. ≈ 93 MB</strong> (24 ชม. ≈ 278 MB)</li>
+</ul>
+</section>
+<section id="s3">
+<h2 id="การตดสนใจทอยากใหอาจารยรบทราบ-ยาย-yolo-ออกจาก-cloud">3. การตัดสินใจที่อยากให้อาจารย์รับทราบ: ย้าย YOLO ออกจาก cloud</h2>
+<ul>
+<li><strong>ปัญหา:</strong> server บน Render แพ็ก 0.5 CPU / 512 MB ($7/เดือน) รัน YOLO26m แล้วหน่วยความจำเกิน ถูกปิดเปิดใหม่ซ้ำ (Render แจ้ง "Out of memory") ภาพเข้าเพียง <strong>45% ที่รอบ 15 วินาที และ 83% ที่รอบ 60 วินาที</strong></li>
+<li>วัดบน Linux จำลอง: โมเดลอย่างเดียวใช้ ~400–470 MB · ปรับตั้งค่าแล้วลดได้แค่ ~30 MB · แพ็ก 2 GB ($25/เดือน) งบไม่พอ</li>
+<li><strong>ทางแก้ที่ใช้อยู่:</strong> server แค่รับภาพเข้าคิว (RAM เหลือ ~100 MB) แล้วโน้ตบุ๊ก (Apple M2) ดึงภาพมาประมวลผลด้วยโค้ดชุดเดิม <strong>0.144 วินาที/ภาพ</strong> (<code>bench_vision.js</code>) ผลเหมือนเดิมทุกอย่าง ไม่ต้องวัดความแม่นใหม่</li>
+<li><strong>ข้อดีสำหรับเปเปอร์:</strong> ต้นทุน cloud ต่ำ (อาจลดเหลือแพ็กฟรีหลังวันฟาร์ม) และเป็นแนว "ประมวลผลบนเครื่องทั่วไป" (edge)</li>
+<li><strong>ข้อจำกัด:</strong> ผลบนเว็บเป็นปัจจุบันเฉพาะตอนโน้ตบุ๊กเปิดและมีเน็ต (ถ้าปิด ภาพรอในคิว ไม่หาย แล้วประมวลผลย้อนหลังได้) · ลองย้าย worker ไปเครื่องฟรีของ Oracle Cloud แล้วแต่เครื่องเต็ม จึงตัดสินใจใช้โน้ตบุ๊กต่อ (วันฟาร์มเปิดโน้ตบุ๊กทั้งวันอยู่แล้ว) สคริปต์ติดตั้งบนเครื่อง Ubuntu เก็บไว้ใน repo เผื่อใช้กับเครื่องอื่นภายหลัง</li>
+</ul>
+</section>
+<section id="s4">
+<h2 id="สงทยงขาด-ปญหาทเหลอ">4. สิ่งที่ยังขาด / ปัญหาที่เหลือ</h2>
+<ol type="1">
+<li><strong>ไฟเลี้ยงกล่อง (สำคัญที่สุด):</strong> ใช้อะแดปเตอร์ 12 V → วงจรลดแรงดัน ช่วงที่กล้องเสียบอยู่ด้วย กล่องรีบูตวน <strong>134 ครั้งใน 4 ชม.</strong> (เซ็นเซอร์เหลือ 67%, ภาพ 52%) แต่บนไฟ USB นิ่ง และถอดกล้องแล้วนิ่ง → สงสัยกล้องกับกล่องใช้อะแดปเตอร์ตัวเดียวกันจนไฟไม่พอ (กล้องในห้องมืดเปิดไฟอินฟราเรดตลอด) <strong>แผน:</strong> แยกไฟ (กล้องใช้อะแดปเตอร์ของตัวเอง กล่องใช้ที่ชาร์จ 5 V) หรืออะแดปเตอร์ 12 V ≥ 3 A แล้วทดสอบ 1 ชม.</li>
+<li><strong>ยังไม่เคยทดสอบกับวัวจริงจากกล้องตัวนี้:</strong> กล้องที่บ้านหันหาผนัง ตัวเลขความแม่นโมเดลตอนนี้มาจากชุดข้อมูลต่างประเทศ (หัวข้อ 5) <strong>แผน:</strong> ทดสอบที่ฟาร์มข้างบ้านก่อน 5 ธ.ค. ถ้าได้</li>
+<li><strong>ความแม่นเซ็นเซอร์:</strong> ยังไม่ได้ซื้อเครื่องวัดอุณหภูมิ/ความชื้นอ้างอิง จึงยังเทียบไม่ได้ (มีสคริปต์ <code>compare_sensor.js</code> พร้อมแล้ว)</li>
+<li><strong>ทดสอบระบบเต็ม 5 ชม. ที่บ้าน</strong> (เดิมวางแผน 24 ชม. ลดเป็น 5 ชม. ให้ใกล้ความยาววันฟาร์ม) ครั้งแรกไม่ผ่านเพราะข้อ 1 ต้องทำใหม่หลังแก้ไฟ</li>
+<li><strong>อุปกรณ์ที่ยังไม่มี:</strong> เครื่องวัดอ้างอิง, มิเตอร์วัดไฟ USB, เราเตอร์ 4G + ซิม (ที่ฟาร์มต้องใช้) <strong><span class="todo">[ต้องเติม: ราคาจริงของแต่ละชิ้น]</span></strong></li>
+<li><strong>วิดีโออ้างอิงวันที่ 7:</strong> กล้องใส่ microSD ได้ (ยืนยันแล้ว) ต้องซื้อการ์ดและตั้งให้อัดตามเวลา ใช้เทียบพฤติกรรมวัวเป้าหมายกับผลจากภาพนิ่ง</li>
+<li><strong>เอกสาร:</strong> ไฟล์ .docx ของเปเปอร์ยังเป็นเซ็นเซอร์ SHT20 รุ่นเก่า · BOM ยังขาดราคา SHT40 และชุดไฟที่จะใช้จริง</li>
+</ol>
+</section>
+<section id="s5">
+<h2 id="ตวเลขโมเดลทตองพดใหตรง">5. ตัวเลขโมเดลที่ต้องพูดให้ตรง</h2>
+<ul>
+<li>mAP50 0.720 มาจากชุดทดสอบที่<strong>คอกเดียวกับชุดฝึก</strong> และ 22% เป็นภาพเกือบซ้ำ จึงไม่ใช่ความแม่นในฟาร์มจริง</li>
+<li>ตัดภาพซ้ำออกแล้ว recall ~0.72 (กลางวัน ~0.68) · วัวตัวเล็กในภาพ recall 0.27–0.34</li>
+<li>เมื่อตรวจเจอ ท่าถูกเกือบหมด (นอน 99%, กิน 97%, ยืน 92%) ปัญหาหลักคือ<strong>ตรวจไม่เจอ</strong> ไม่ใช่แยกท่าผิด</li>
+<li>ตัวเลขจริงต้องมาจากภาพวันที่ 6–7 ธ.ค. (ตีกรอบเอง ≥ 100 ภาพ)</li>
+</ul>
+</section>
+<section id="s6">
+<h2 id="เรองทอยากขอความเหนจากอาจารย">6. เรื่องที่อยากขอความเห็นจากอาจารย์</h2>
+<ol type="1">
+<li><strong>สถาปัตยกรรมใหม่ (YOLO บนโน้ตบุ๊ก/เครื่องในพื้นที่):</strong> เขียนในเปเปอร์เป็นจุดแข็งด้านต้นทุน หรือควรเลี่ยง?</li>
+<li><strong>งบอุปกรณ์:</strong> เครื่องวัดอ้างอิง, มิเตอร์ USB, เราเตอร์ 4G + ซิม, อะแดปเตอร์แยกสำหรับกล้อง ช่วยสนับสนุนได้ไหม หรือมีของที่ภาควิชาให้ยืมได้</li>
+<li><strong>ทดสอบ 5 ชม. แทน 24 ชม.</strong> (มีผลบนโต๊ะ 24 ชม. ของรุ่นก่อนประกอบ) เพียงพอสำหรับเปเปอร์หรือไม่</li>
+<li><strong>วันฟาร์ม:</strong> ความยาวที่ตั้งใจ 6–8 ชม./วัน รอบภาพ 15 วินาที ติดตามวัวเป้าหมาย 1 ตัว พอไหม · ต้องการข้อมูลอะไรเพิ่มจากฟาร์ม</li>
+<li><strong>งานประชุมที่จะส่งและกำหนดส่ง</strong> เพื่อวางแผนเขียนช่วง 8–26 ธ.ค.</li>
+</ol>
+</section>
+<section id="s7">
+<h2 id="แผนตอจากน">7. แผนต่อจากนี้</h2>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>ช่วง</th>
+<th>งาน</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30 พ.ย.–3 ธ.ค.</td>
+<td>แก้ไฟเลี้ยงกล่อง → ทดสอบ 1 ชม. → ทดสอบระบบเต็ม 5 ชม. · ซื้อเครื่องอ้างอิง/เราเตอร์ 4G · ทดสอบกับวัวจริงถ้าทำได้</td>
+</tr>
+<tr>
+<td>3–5 ธ.ค.</td>
+<td>ซ้อมติดตั้งจับเวลา, สำรองฐานข้อมูล · <strong>5 ธ.ค. หยุดแก้โค้ด</strong></td>
+</tr>
+<tr>
+<td>6 ธ.ค.</td>
+<td>ติดตั้งที่ฟาร์ม + วันทดลอง</td>
+</tr>
+<tr>
+<td>7 ธ.ค.</td>
+<td>วันจริง 6–8 ชม. รอบ 15 วินาที + อัดวิดีโอวัวเป้าหมาย + เครื่องอ้างอิงวางคู่เซ็นเซอร์</td>
+</tr>
+<tr>
+<td>8–20 ธ.ค.</td>
+<td>วิเคราะห์ด้วยสคริปต์: ฮาร์ดแวร์, ความแม่นเซ็นเซอร์, เทียบวิดีโอ, ตีกรอบ ≥ 100 ภาพ</td>
+</tr>
+<tr>
+<td>21–26 ธ.ค.</td>
+<td>เอกสารสุดท้าย → ส่งอาจารย์ก่อน 31 ธ.ค.</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<footer>สร้างจาก ADVISOR_UPDATE.md ด้วย docs/tools/md_to_html.py</footer>
+</main>
+
+</body>
+</html>

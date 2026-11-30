@@ -259,6 +259,7 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 <ul>
 <li><strong>ใช้จริง: <code>VISION_MODE=remote</code></strong> (29 พ.ย.) server เก็บภาพเข้าคิว <code>camera-samples/pending/&lt;เวลาถ่าย&gt;_&lt;farm&gt;_&lt;device&gt;_&lt;เวลารับ ms&gt;.jpg</code> แล้วตอบ 202 (เก็บไม่ได้ = 503 กล่องข้ามภาพ) → โน้ตบุ๊กรัน <code>scripts/local_vision_worker.js</code> จองภาพเก่าสุดก่อน (ย้ายไป <code>processing/</code> ได้ครั้งเดียว worker 2 ตัวจึงไม่ทำภาพซ้ำ, เครื่องละ 1 ตัวด้วยไฟล์ล็อก, ค้างเกิน 10 นาทีคืนเข้าคิว) → <code>processSnapshot</code> ชุดเดียวกับ server → ลบ (พลาด 3 ครั้ง → <code>pending-failed/</code> · เน็ต/ฐานข้อมูลล่มไม่นับ รอแล้วทำต่อ · มีผลแล้วไม่ทำซ้ำ)</li>
 <li>เหตุผล: Render แพ็ก 0.5 CPU / 512 MB รัน YOLO26m แล้ว Out of memory ซ้ำ (27–28 พ.ย. ทั้งรอบ 15 และ 60 วิ ภาพเข้า 45% / 83%) · โหมด remote: RAM ของ server ~100 MB (Linux 0.5 CPU, 300 ภาพ) · โน้ตบุ๊ก M2 4 thread 0.144 วิ/ภาพ, RAM ~414 MB (<code>bench_vision.js</code>)</li>
+<li>worker รันบนเครื่อง cloud ได้ด้วย (<code>deploy/worker/push_to_server.sh</code> → systemd <code>cowcare-worker</code> บน Ubuntu 24.04, เป้าหมาย Oracle Always Free Sydney) จะได้ไม่ต้องเปิดโน้ตบุ๊ก</li>
 <li>ไม่ตั้ง <code>VISION_MODE</code> = YOLO บน worker thread ของ server แบบเดิม (คิว 2 ภาพ เกินคิวตอบ "ยุ่ง" และข้ามภาพนั้น)</li>
 </ul></li>
 <li><p><strong>หน้าเว็บ:</strong> farm_detail ดึง <code>/api/Admin/farms/:id/latest</code> ทุก 15 วิ (หยุดเมื่อแท็บซ่อน) และผลกล้องทุก ~1 นาที</p></li>

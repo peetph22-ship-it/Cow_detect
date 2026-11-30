@@ -235,6 +235,10 @@ caffeinate -i node backend_node/scripts/local_vision_worker.js        # รั�
 node backend_node/scripts/local_vision_worker.js --once               # ทำคิวที่ค้างแล้วจบ
 VISION_THREADS=4 node backend_node/scripts/bench_vision.js <ภาพ.jpg> 100   # วัดความเร็ว/RAM ของ YOLO บนเครื่องนี้
 
+# worker บนเครื่อง cloud (Oracle Always Free / Ubuntu 24.04) ทำงาน 24 ชม. แทนโน้ตบุ๊ก (รันซ้ำ = อัปเดตโค้ด)
+bash deploy/worker/push_to_server.sh <PUBLIC_IP>                       # คัดลอกโค้ด+โมเดล (ถามก่อนคัดลอก .env) แล้วตั้ง service
+ssh -i ~/.ssh/cowcare_oracle ubuntu@<PUBLIC_IP> 'sudo journalctl -u cowcare-worker -f'   # ดู log
+
 # ดึงภาพจากโหมดเก็บภาพทุกภาพ แล้วตรวจสำเนาก่อนลบออกจาก Storage (ต้องมี SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY ใน .env)
 node backend_node/scripts/download_collected.js --farm <farm_id> --date 2026-12-06
 node backend_node/scripts/free_collected.js --farm <farm_id> --date 2026-12-06 --backup <สำเนาที่ 2>          # ตรวจอย่างเดียว
