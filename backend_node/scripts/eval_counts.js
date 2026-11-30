@@ -4,6 +4,8 @@
  * ใช้การเตรียมภาพแบบเดียวกับ visionWorker และการอ่านผลจาก visionPostprocess
  *
  * Usage: node backend_node/scripts/eval_counts.js <DATASET_SPLIT_DIR> [MODEL_PATH]
+ *   EVAL_IMGSZ=640 (ค่าเริ่มต้น 480 = ขนาดที่ใช้จริง) ต้องคู่กับไฟล์โมเดลที่ส่งออกที่ขนาดนั้น
+ *   EVAL_CONF=0.25 (ค่าเริ่มต้น = ค่าที่ใช้จริง)
  *   DATASET_SPLIT_DIR มี images/ และ labels/ (YOLO format: cls cx cy w h, สัดส่วน 0-1)
  */
 const fs = require('fs')
@@ -18,7 +20,10 @@ if (!dir) {
     console.error('Usage: node scripts/eval_counts.js <DATASET_SPLIT_DIR> [MODEL_PATH]')
     process.exit(1)
 }
-const IMG = 480
+const IMG = parseInt(process.env.EVAL_IMGSZ || '480', 10)
+const CONF = Number(process.env.EVAL_CONF || 0.25)
+// วัวตัวเล็กในภาพ = กรอบเฉลยกว้างไม่ถึง 6% ของเฟรม (จุดที่โมเดลพลาดมากที่สุด)
+const SMALL_W = 0.06
 const LYING = CLASS_NAMES.indexOf('lying down')
 
 const VARIANTS = [
@@ -62,13 +67,14 @@ const match = (preds, gts) => {
     preds.forEach((p, i) => gts.forEach((g, j) => { const v = iou(p, g); if (v >= 0.5) pairs.push([v, i, j]) }))
     pairs.sort((a, b) => b[0] - a[0])
     const usedP = new Set(), usedG = new Set()
+    // usedG = เฉลยที่ถูกจับคู่ (ใช้แยก recall ตามขนาดวัว)
     let wrongPose = 0
     for (const [, i, j] of pairs) {
         if (usedP.has(i) || usedG.has(j)) continue
         usedP.add(i); usedG.add(j)
         if (preds[i].cls !== gts[j].cls) wrongPose++
     }
-    return { matched: usedP.size, extra: preds.length - usedP.size, missed: gts.length - usedG.size, wrongPose }
+    return { matched: usedP.size, extra: preds.length - usedP.size, missed: gts.length - usedG.size, wrongPose, usedG }
 }
 
 // คู่กรอบต่างท่าที่ซ้อนกันมาก = วัวตัวเดียวถูกนับ 2 ครั้ง
@@ -83,18 +89,21 @@ const crossClassDup = (preds, thr = 0.7) => {
 ;(async () => {
     const session = await ort.InferenceSession.create(modelPath, { intraOpNumThreads: 4 })
     const files = fs.readdirSync(path.join(dir, 'images')).filter(f => /\.(jpe?g|png)$/i.test(f)).sort()
-    const stats = VARIANTS.map(() => ({ absTotal: 0, signTotal: 0, absLying: 0, signLying: 0, absLyingPct: 0, pctImages: 0, matched: 0, extra: 0, missed: 0, wrongPose: 0, dup: 0, exact: 0 }))
+    const stats = VARIANTS.map(() => ({ absTotal: 0, signTotal: 0, absLying: 0, signLying: 0, absLyingPct: 0, pctImages: 0, matched: 0, extra: 0, missed: 0, wrongPose: 0, dup: 0, exact: 0, smallGt: 0, smallHit: 0 }))
+    const times = []
     let gtCows = 0, gtLying = 0
 
     for (const f of files) {
         const { chw, W, H } = await preprocess(path.join(dir, 'images', f))
+        const t0 = Date.now()
         const out = (await session.run({ images: new ort.Tensor('float32', chw, [1, 3, IMG, IMG]) })).output0
+        times.push(Date.now() - t0)
         const gts = readLabels(path.join(dir, 'labels', f.replace(/\.[^.]+$/, '.txt')))
         const gL = gts.filter(g => g.cls === LYING).length
         gtCows += gts.length; gtLying += gL
 
         VARIANTS.forEach((v, k) => {
-            const preds = decodeDetections(out.data, out.dims, v.opts).map(toNorm)
+            const preds = decodeDetections(out.data, out.dims, { ...v.opts, conf: CONF }).map(toNorm)
             const pL = preds.filter(p => p.cls === LYING).length
             const s = stats[k]
             s.absTotal += Math.abs(preds.length - gts.length)
@@ -108,13 +117,15 @@ const crossClassDup = (preds, thr = 0.7) => {
             }
             const m = match(preds, gts)
             s.matched += m.matched; s.extra += m.extra; s.missed += m.missed; s.wrongPose += m.wrongPose
+            gts.forEach((g, j) => { if (g.x2 - g.x1 < SMALL_W) { s.smallGt++; if (m.usedG.has(j)) s.smallHit++ } })
             s.dup += crossClassDup(preds)
         })
     }
 
     const n = files.length
     const r2 = (x) => x.toFixed(2)
-    console.log(`ภาพ ${n} ภาพ, วัวตามเฉลย ${gtCows} ตัว (นอน ${gtLying} ตัว), โมเดล ${path.basename(modelPath)}, conf 0.25\n`)
+    const med = [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)]
+    console.log(`ภาพ ${n} ภาพ, วัวตามเฉลย ${gtCows} ตัว (นอน ${gtLying} ตัว), โมเดล ${path.basename(modelPath)}, imgsz ${IMG}, conf ${CONF}, เวลาในโมเดลมัธยฐาน ${med} ms/ภาพ (4 thread)\n`)
     VARIANTS.forEach((v, k) => {
         const s = stats[k]
         console.log(`== ${v.name} ==`)
@@ -122,6 +133,7 @@ const crossClassDup = (preds, thr = 0.7) => {
         console.log(`  จำนวนวัวนอนคลาดเฉลี่ย ${r2(s.absLying / n)} ตัว/ภาพ (เกิน(+)/ขาด(-) เฉลี่ย ${r2(s.signLying / n)})`)
         console.log(`  % วัวนอนคลาดเฉลี่ย ${r2(s.absLyingPct / Math.max(1, s.pctImages))} จุด %`)
         console.log(`  จับคู่ได้ ${s.matched}, เกิน ${s.extra}, พลาด ${s.missed}, จับคู่ได้แต่ท่าผิด ${s.wrongPose}`)
+        console.log(`  recall ${r2(s.matched / Math.max(1, s.matched + s.missed))} · precision ${r2(s.matched / Math.max(1, s.matched + s.extra))} · วัวตัวเล็ก (กว้าง < ${SMALL_W * 100}% ของภาพ) recall ${r2(s.smallHit / Math.max(1, s.smallGt))} (${s.smallHit}/${s.smallGt})`)
         console.log(`  กรอบต่างท่าซ้อนกัน (นับซ้ำ) ${s.dup} คู่\n`)
     })
 })().catch(err => { console.error(err); process.exit(1) })
