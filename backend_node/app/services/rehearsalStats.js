@@ -73,10 +73,31 @@ const summarizeSeconds = (msValues) => {
 
 /**
  * แยกภาพที่ควรได้ออกเป็น: ประมวลผลแล้ว / ถึง server แต่ยุ่งหรือผิดพลาด / หายก่อนถึง server
- * received = ภาพที่เก็บได้ในโหมดเก็บทุกภาพ (null = ไม่ได้เปิดโหมดนี้ แยกไม่ได้ว่ายุ่งหรือหาย)
+ * received = ภาพที่เก็บได้ในโหมดเก็บทุกภาพ (null = ไม่ได้เปิดโหมดนี้)
+ * frames = แถวจาก tb_camera_frames [{ status: 'accepted' | 'busy' }] ใช้เมื่อไม่มีข้อมูลโหมดเก็บทุกภาพ
  */
-const cameraBreakdown = ({ expected, processed, received = null }) => {
+const cameraBreakdown = ({ expected, processed, received = null, frames = null }) => {
     if (received == null) {
+        let frameCount = null
+        let frameBusy = null
+        if (Array.isArray(frames) && frames.length > 0) {
+            frameCount = frames.length
+            frameBusy = frames.filter(x => x && x.status === 'busy').length
+        } else if (frames && !Array.isArray(frames) && Number.isFinite(frames.count) && frames.count > 0) {
+            frameCount = frames.count
+            frameBusy = Number.isFinite(frames.busy) ? frames.busy : 0
+        }
+        if (frameCount != null) {
+            return {
+                expected,
+                processed,
+                received: frameCount,
+                busy_or_error: frameBusy,
+                lost: Math.max(0, expected - frameCount),
+                lost_or_busy: Math.max(0, expected - processed),
+                busy_pct: frameCount > 0 ? round1((frameBusy / frameCount) * 100) : null
+            }
+        }
         const lostOrBusy = Math.max(0, expected - processed)
         return { expected, processed, received: null, busy_or_error: null, lost: null, lost_or_busy: lostOrBusy, busy_pct: null }
     }
@@ -90,6 +111,42 @@ const cameraBreakdown = ({ expected, processed, received = null }) => {
         lost_or_busy: Math.max(0, expected - processed),
         busy_pct: received > 0 ? round1((busy / received) * 100) : null
     }
+}
+
+/**
+ * ตรวจว่าใน heartbeat ช่วงนั้นมี health->>'last_http_code' เป็น 5xx (500–599) หรือไม่
+ */
+const hasServer5xx = (heartbeats = []) => {
+    if (!Array.isArray(heartbeats)) return false
+    return heartbeats.some((h) => {
+        const raw = (typeof h === 'number' || typeof h === 'string')
+            ? h
+            : (h?.last_http_code ?? h?.health?.last_http_code)
+        const code = raw !== null && raw !== undefined && raw !== '' ? Number(raw) : NaN
+        return Number.isInteger(code) && code >= 500 && code < 600
+    })
+}
+
+/**
+ * คำแนะนำท้ายรายงานซ้อมจากผล judge() และรายการ heartbeat ในช่วงนั้น
+ */
+const recommend = (checks = [], { heartbeats = [] } = {}) => {
+    const failed = new Set(checks.filter(c => c && c.ok === false).map(c => c.key))
+    const notes = []
+    if (failed.has('processing') || failed.has('busy')) {
+        notes.push('server ฟรีไม่ทัน: อัปเกรด Render เฉพาะเดือนที่เก็บข้อมูล หรือรัน backend บน laptop ที่ฟาร์ม (PROJECT_PLAN หัวข้อ 5)')
+    }
+    if (failed.has('camera') && !failed.has('busy')) {
+        if (hasServer5xx(heartbeats)) {
+            notes.push('server ไม่พร้อม (5xx) ตรวจ Render Events')
+        } else {
+            notes.push('ภาพหายก่อนถึง server: ตรวจ Wi-Fi/เน็ตของกล่องและการเชื่อมต่อกล้อง (Serial Monitor บรรทัด [CAM])')
+        }
+    }
+    if (failed.has('sensor')) {
+        notes.push('เซ็นเซอร์ขาดช่วง: ตรวจไฟเลี้ยงกล่อง สายเซ็นเซอร์ SHT40 (3.3V, SDA 11, SCL 12) และ Wi-Fi')
+    }
+    return notes
 }
 
 /**
@@ -135,4 +192,4 @@ const judge = ({ window_min, sensor, camera, breakdown, processing }) => {
     return checks
 }
 
-module.exports = { CRITERIA, SENSOR_INTERVAL_SEC, coverage, percentile, summarizeSeconds, cameraBreakdown, judge }
+module.exports = { CRITERIA, SENSOR_INTERVAL_SEC, coverage, percentile, summarizeSeconds, cameraBreakdown, hasServer5xx, recommend, judge }

@@ -31,7 +31,7 @@ const connectWithRetry = async (tries = 3) => {
         }
     }
 }
-const { CRITERIA, SENSOR_INTERVAL_SEC, coverage, summarizeSeconds, cameraBreakdown, judge } = require('../app/services/rehearsalStats')
+const { CRITERIA, SENSOR_INTERVAL_SEC, coverage, summarizeSeconds, cameraBreakdown, recommend, judge } = require('../app/services/rehearsalStats')
 
 const BUCKET = process.env.CAMERA_SAMPLE_BUCKET || 'camera-samples'
 const COLLECT_PREFIX = 'collect'
@@ -195,7 +195,22 @@ const main = async () => {
         const collectedTimes = collectedNames.filter(n => n.endsWith('.jpg')).map(collectNameToDate).filter(d => d && d >= from && d < to)
         const slack = 2 * 60e3
         const collectCovers = Boolean(cs && cu && cs.getTime() <= from.getTime() + slack && cu.getTime() >= to.getTime() - slack)
-        const breakdown = cameraBreakdown({ expected: camera.expected, processed: camera.count, received: collectCovers && storageReadable ? collectedTimes.length : null })
+        const frameRows = await tryQuery(
+            `SELECT status FROM tb_camera_frames WHERE id_devices = $1 AND captured_at >= $2 AND captured_at < $3`,
+            [device.id_devices, from, to])
+        const frames = frameRows.error ? null : frameRows
+        const breakdown = cameraBreakdown({
+            expected: camera.expected,
+            processed: camera.count,
+            received: collectCovers && storageReadable ? collectedTimes.length : null,
+            frames
+        })
+
+        // heartbeat ในช่วงซ้อม ใช้ตรวจว่า server ตอบ 5xx หรือไม่
+        const hbRows = await tryQuery(
+            `SELECT (health->>'last_http_code')::int AS last_http_code, health FROM tb_device_heartbeats WHERE id_devices = $1 AND received_at >= $2 AND received_at < $3 ORDER BY received_at`,
+            [device.id_devices, from, to])
+        const heartbeats = hbRows.error ? [] : hbRows
 
         // เวลาประมวลผล (เฉพาะภาพหลัง deploy ที่บันทึก timing_ms)
         const processing = {
@@ -232,6 +247,7 @@ const main = async () => {
 
         const windowMin = Math.round((to - from) / 60e3 * 10) / 10
         const checks = judge({ window_min: windowMin, sensor, camera, breakdown, processing })
+        const recommendations = recommend(checks, { heartbeats })
 
         const report = {
             generated_at: now.toISOString(),
@@ -245,7 +261,8 @@ const main = async () => {
             processing, detection,
             target_cows: Object.values(cows),
             criteria: CRITERIA,
-            checks
+            checks,
+            recommendations
         }
 
         if (args.json) {
@@ -305,10 +322,8 @@ const printReport = (r) => {
     const fail = r.checks.filter(c => c.ok === false)
     const unknown = r.checks.filter(c => c.ok === null).length
     L(`สรุป: ผ่าน ${pass}/${r.checks.length}${fail.length ? ` · ไม่ผ่าน ${fail.length}` : ''}${unknown ? ` · ตัดสินไม่ได้ ${unknown}` : ''}`)
-    const failed = new Set(fail.map(c => c.key))
-    if (failed.has('processing') || failed.has('busy')) L('→ server ฟรีไม่ทัน: อัปเกรด Render เฉพาะเดือนที่เก็บข้อมูล หรือรัน backend บน laptop ที่ฟาร์ม (PROJECT_PLAN หัวข้อ 5)')
-    if (failed.has('camera') && !failed.has('busy')) L('→ ภาพหายก่อนถึง server: ตรวจ Wi-Fi/เน็ตของกล่องและการเชื่อมต่อกล้อง (Serial Monitor บรรทัด [CAM])')
-    if (failed.has('sensor')) L('→ เซ็นเซอร์ขาดช่วง: ตรวจไฟเลี้ยงกล่อง สายเซ็นเซอร์ SHT40 (3.3V, SDA 11, SCL 12) และ Wi-Fi')
+    const notes = r.recommendations || recommend(r.checks)
+    for (const note of notes) L(`→ ${note}`)
 }
 
 main().catch(async (err) => {

@@ -1,6 +1,6 @@
 // ทดสอบตัวเลขของรายงานซ้อม (ฟังก์ชันล้วน): node backend_node/scripts/test_rehearsal_stats.js
 const assert = require('assert')
-const { CRITERIA, coverage, percentile, summarizeSeconds, cameraBreakdown, judge } = require('../app/services/rehearsalStats')
+const { CRITERIA, coverage, percentile, summarizeSeconds, cameraBreakdown, hasServer5xx, recommend, judge } = require('../app/services/rehearsalStats')
 
 const from = new Date('2026-11-22T03:00:00Z')  // 10:00 เวลาไทย
 const to = new Date('2026-11-22T04:00:00Z')    // 11:00 เวลาไทย
@@ -90,5 +90,47 @@ assert.ok(sensorGap.longest_gap.min >= CRITERIA.maxGapMin)
 assert.strictEqual(judge({ ...good, sensor: sensorGap }).find(x => x.key === 'sensor').ok, false)
 checks = judge({ ...good, processing: { model: summarizeSeconds([]) } })
 assert.strictEqual(checks.find(x => x.key === 'processing').ok, null)
+
+// ปัญหา 1: ไม่ได้เปิดโหมดเก็บทุกภาพ (received = null) แต่มีแถวจาก tb_camera_frames -> นับ busy ได้
+const framesNoBusy = Array.from({ length: 229 }, () => ({ status: 'accepted' }))
+const bFromFrames = cameraBreakdown({ expected: 240, processed: 229, received: null, frames: framesNoBusy })
+assert.strictEqual(bFromFrames.received, 229)
+assert.strictEqual(bFromFrames.busy_or_error, 0)
+assert.strictEqual(bFromFrames.busy_pct, 0)
+assert.strictEqual(bFromFrames.lost, 11)
+checks = judge({ ...good, breakdown: bFromFrames })
+assert.strictEqual(checks.find(x => x.key === 'busy').ok, true, 'ใช้ tb_camera_frames ตัดสิน busy ผ่านได้เมื่อไม่เปิดเก็บทุกภาพ')
+
+const framesManyBusy = [
+    ...Array.from({ length: 40 }, () => ({ status: 'accepted' })),
+    ...Array.from({ length: 10 }, () => ({ status: 'busy' }))
+]
+const bBusyFail = cameraBreakdown({ expected: 60, processed: 40, received: null, frames: framesManyBusy })
+assert.strictEqual(bBusyFail.received, 50)
+assert.strictEqual(bBusyFail.busy_or_error, 10)
+assert.strictEqual(bBusyFail.busy_pct, 20)
+checks = judge({ ...good, breakdown: bBusyFail })
+assert.strictEqual(checks.find(x => x.key === 'busy').ok, false, 'busy 20% > 10% ต้องไม่ผ่าน')
+
+// ปัญหา 2: ภาพเข้าไม่ครบ (camera fail, busy pass) ถ้า heartbeat มี last_http_code เป็น 5xx ให้แนะนำตรวจ Render Events แทน Wi-Fi
+const camFailChecks = judge({
+    ...good,
+    camera: coverage(every(30, 60, 27), from, to, 60),
+    breakdown: cameraBreakdown({ expected: 60, processed: 27, received: null, frames: Array.from({ length: 27 }, () => ({ status: 'accepted' })) })
+})
+assert.strictEqual(camFailChecks.find(x => x.key === 'camera').ok, false)
+assert.strictEqual(camFailChecks.find(x => x.key === 'busy').ok, true)
+
+assert.strictEqual(hasServer5xx([{ health: { last_http_code: 200 } }]), false)
+assert.strictEqual(hasServer5xx([{ health: { last_http_code: 502 } }]), true)
+assert.strictEqual(hasServer5xx([{ last_http_code: '503' }]), true)
+
+const notesWifi = recommend(camFailChecks, { heartbeats: [{ health: { last_http_code: 200 } }] })
+assert.ok(notesWifi.some(n => n.includes('ภาพหายก่อนถึง server: ตรวจ Wi-Fi')), JSON.stringify(notesWifi))
+assert.ok(!notesWifi.some(n => n.includes('server ไม่พร้อม (5xx)')), JSON.stringify(notesWifi))
+
+const notes5xx = recommend(camFailChecks, { heartbeats: [{ health: { last_http_code: 200 } }, { health: { last_http_code: 502 } }] })
+assert.ok(notes5xx.some(n => n.includes('server ไม่พร้อม (5xx) ตรวจ Render Events')), JSON.stringify(notes5xx))
+assert.ok(!notes5xx.some(n => n.includes('ภาพหายก่อนถึง server: ตรวจ Wi-Fi')), JSON.stringify(notes5xx))
 
 console.log('rehearsal_stats_test: all passed')
