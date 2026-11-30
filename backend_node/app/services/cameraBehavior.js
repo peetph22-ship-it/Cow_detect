@@ -34,11 +34,17 @@ const getCameraBehavior = async (farmId) => {
             LIMIT 1
         `, [farmId]),
         db.query(`
+            -- สัดส่วนท่าเฉลี่ยเฉพาะภาพที่เห็นวัว: ภาพที่ไม่เห็นวัวเลย (วัวออกจากคอก / กล้องหันผิด) ถูกบันทึกเป็น 0% ทุกท่า
+            -- ถ้านับรวม กราฟจะบอกผิดว่าวัวไม่นอน (30 พ.ย.: กล้องหันหาผนัง 1,717 ภาพ กราฟขึ้น "นอน 0%")
             SELECT date_trunc('hour', timestamp) AS hour,
                    AVG(total_cows_detected) AS avg_cows,
-                   AVG(lying_pct) AS lying_pct, AVG(standing_pct) AS standing_pct,
-                   AVG(feeding_pct) AS feeding_pct, AVG(drinking_pct) AS drinking_pct,
-                   AVG(cow_comfort_index) AS cci, COUNT(*)::int AS images
+                   AVG(lying_pct) FILTER (WHERE total_cows_detected > 0) AS lying_pct,
+                   AVG(standing_pct) FILTER (WHERE total_cows_detected > 0) AS standing_pct,
+                   AVG(feeding_pct) FILTER (WHERE total_cows_detected > 0) AS feeding_pct,
+                   AVG(drinking_pct) FILTER (WHERE total_cows_detected > 0) AS drinking_pct,
+                   AVG(cow_comfort_index) FILTER (WHERE total_cows_detected > 0) AS cci,
+                   COUNT(*)::int AS images,
+                   COUNT(*) FILTER (WHERE total_cows_detected > 0)::int AS images_with_cows
             FROM cctv_behavior_telemetry
             WHERE farm_id = $1 AND is_simulation = false AND timestamp > NOW() - INTERVAL '24 hours'
             GROUP BY 1 ORDER BY 1
@@ -64,8 +70,11 @@ const getCameraBehavior = async (farmId) => {
             timestamp: r.timestamp,
             total: r.total_cows_detected,
             counts: { standing: r.standing_count, lying: r.lying_count, feeding: r.feeding_count, drinking: r.drinking_count },
-            pct: { standing: num(r.standing_pct), lying: num(r.lying_pct), feeding: num(r.feeding_pct), drinking: num(r.drinking_pct) },
-            cci: num(r.cow_comfort_index),
+            // ไม่เห็นวัวในภาพ = ไม่มีสัดส่วน (null) ไม่ใช่ 0%
+            pct: r.total_cows_detected > 0
+                ? { standing: num(r.standing_pct), lying: num(r.lying_pct), feeding: num(r.feeding_pct), drinking: num(r.drinking_pct) }
+                : { standing: null, lying: null, feeding: null, drinking: null },
+            cci: r.total_cows_detected > 0 ? num(r.cow_comfort_index) : null,
             confidence_avg: num(r.ai_confidence_avg, 3)
         } : null,
         hourly: hourlyRes.rows.map(h => ({
@@ -76,7 +85,8 @@ const getCameraBehavior = async (farmId) => {
             feeding_pct: num(h.feeding_pct),
             drinking_pct: num(h.drinking_pct),
             cci: num(h.cci),
-            images: h.images
+            images: h.images,
+            images_with_cows: h.images_with_cows
         }))
     }
 }

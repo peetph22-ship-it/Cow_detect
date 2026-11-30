@@ -151,9 +151,10 @@ import { useFarmer, agoText } from '~/composables/useFarmer'
 const { today, streak, camera } = useFarmer()
 
 const hasToday = computed(() => Boolean(today.value && today.value.data_hours > 0))
-const hasCamera = computed(() => Boolean(camera.value && camera.value.total != null && camera.value.lying_pct != null))
+// มีผลจากกล้อง = รู้จำนวนวัว (ภาพที่ไม่เห็นวัว lying_pct = null ไม่ใช่ 0% แต่ยังแสดง "ตรวจพบ 0 ตัว")
+const hasCamera = computed(() => Boolean(camera.value && camera.value.total != null))
 // ภาพที่ไม่พบวัวเลยได้ % เป็น 0 ทุกท่า ห้ามนำไปสรุปว่า "วัวยืนค่อนข้างมาก"
-const hasCows = computed(() => hasCamera.value && Number(camera.value.total) > 0)
+const hasCows = computed(() => hasCamera.value && Number(camera.value.total) > 0 && camera.value.lying_pct != null)
 
 const nightRestOk = computed(() => (today.value?.night_relief_hours ?? 0) >= 3)
 const streakDays = computed(() => streak.value?.days || 0)

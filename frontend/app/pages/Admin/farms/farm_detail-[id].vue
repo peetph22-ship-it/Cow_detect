@@ -1257,7 +1257,8 @@
               <ApexChart type="line" height="190" :options="herdLyingOptions" :series="herdLyingSeries" />
               <template #fallback><div class="h-[190px]"></div></template>
             </ClientOnly>
-            <p v-if="cameraHourly.length" class="text-[10px] text-[#718078]">เส้นประเขียว = เกณฑ์สากล 85% (ต่ำกว่าเส้น = โคนอนพักน้อย) · เส้นขาด = ชั่วโมงที่ไม่มีภาพ</p>
+            <p v-if="cameraHourly.length && !cameraHourlyCowImages" class="text-[11px] font-bold text-amber-700 bg-amber-50 rounded-lg px-2 py-1.5">มีภาพ {{ cameraHourlyImages }} ภาพ แต่ไม่เห็นวัวในภาพเลย · ตรวจมุมกล้อง (หรือวัวไม่อยู่ในคอก) · ภาพที่ไม่เห็นวัวไม่นับเป็น % นอน</p>
+            <p v-if="cameraHourly.length" class="text-[10px] text-[#718078]">เส้นประเขียว = เกณฑ์สากล 85% (ต่ำกว่าเส้น = โคนอนพักน้อย) · เส้นขาด = ชั่วโมงที่ไม่มีภาพหรือไม่เห็นวัว</p>
             <p v-else class="text-[11px] text-[#718078]">ยังไม่มีภาพจากกล้องใน 24 ชม. ที่ผ่านมา</p>
           </div>
 
@@ -1531,6 +1532,8 @@ const farmMethod = ref(null)
 const editingCamera = ref(null)
 const cameraHourly = computed(() => cameraBehavior.value?.hourly || [])
 const cameraHourlyImages = computed(() => cameraHourly.value.reduce((n, h) => n + (Number(h.images) || 0), 0).toLocaleString('th-TH'))
+// ภาพที่เห็นวัวอย่างน้อย 1 ตัว (server เก่าที่ยังไม่ส่ง images_with_cows: ถือว่าทุกภาพเห็นวัว)
+const cameraHourlyCowImages = computed(() => cameraHourly.value.reduce((n, h) => n + (Number(h.images_with_cows ?? h.images) || 0), 0))
 // กราฟเส้น % นอนรายชั่วโมง: เติมชั่วโมงที่ไม่มีภาพเป็น null (เส้นขาด) เวลาไทยเสมอ (+7 ชม. แล้วอ่านแบบ UTC)
 const HOUR_MS = 3600e3
 const herdLyingSeries = computed(() => {
@@ -1577,7 +1580,7 @@ const herdLyingOptions = computed(() => ({
       if (!p) return ''
       const hh = new Date(p.x).toISOString().slice(11, 16)
       return `<div style="padding:6px 10px;font-size:12px;line-height:1.6"><b>${hh} น.</b><br>` +
-        (p.y == null ? 'ไม่มีภาพชั่วโมงนี้' : `นอน <b style="color:#3b82f6">${Math.round(p.y)}%</b> · วัวเฉลี่ย ${p.cows ?? '-'} ตัว · ${p.images} ภาพ`) + '</div>'
+        (p.y == null ? (p.images ? `ไม่เห็นวัวใน ${p.images} ภาพ` : 'ไม่มีภาพชั่วโมงนี้') : `นอน <b style="color:#3b82f6">${Math.round(p.y)}%</b> · วัวเฉลี่ย ${p.cows ?? '-'} ตัว · ${p.images} ภาพ`) + '</div>'
     }
   }
 }))
