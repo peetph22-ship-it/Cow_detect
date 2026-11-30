@@ -134,7 +134,8 @@ $$\text{THI} = (1.8 \times T + 32) - (0.55 - 0.0055 \times \text{RH}) \times (1.
 * **รันที่ไหน (`VISION_MODE`):** Render แพ็ก 512 MB รัน YOLO เองไม่พอ (Out of memory ซ้ำทั้งรอบ 15 และ 60 วิ, 27–28 พ.ย.) จึงตั้ง `VISION_MODE=remote`
   * server รับภาพ → เก็บเข้าคิว `camera-samples/pending/` (`visionQueue.js`) → ตอบกล่อง 202 · RAM ของ server เหลือ ~100 MB (วัดบน Linux 0.5 CPU)
   * โน้ตบุ๊กรัน `scripts/local_vision_worker.js` (เครื่องละ 1 ตัว มีไฟล์ล็อก) จองภาพ (ย้ายไป `processing/`) ตามลำดับเวลาถ่าย → `processSnapshot` ชุดเดียวกับ server (YOLO + เลขวัว + วัวเป้าหมาย + ภาพล่าสุด/ตัวอย่าง/เก็บทุกภาพ) → ลบออกจากคิว
-  * M2 4 thread 0.144 วิ/ภาพ (`scripts/bench_vision.js`) · โน้ตบุ๊กปิด = ภาพรอในคิว เปิดใหม่ทำต่อ · ไม่ตั้ง `VISION_MODE` = รัน YOLO บน server แบบเดิม
+  * M2 4 thread 0.144 วิ/ภาพ (`scripts/bench_vision.js`) · โน้ตบุ๊กปิด/เน็ตหลุด/ต่อฐานข้อมูลไม่ได้ = ภาพรอในคิว (ไม่นับเป็นภาพเสีย) กลับมาแล้วทำต่อ · ภาพที่มีผลแล้วไม่ประมวลผลซ้ำ
+  * **เน็ตมหาวิทยาลัยบางที่บล็อก DNS ของ Supabase pooler** (worker เขียนผลไม่ได้) → ใช้ hotspot มือถือ หรือตั้ง DNS เป็น 1.1.1.1 · ไม่ตั้ง `VISION_MODE` = รัน YOLO บน server แบบเดิม
 * **4 ท่า:** `drinking`, `feeding`, `lying down`, `standing` — NMS ไม่ดูท่า (`conf 0.25`, `IoU 0.70`) วัว 1 ตัว = 1 กรอบ
 * **ย่อภาพแบบยืดเต็มกรอบ (`RESIZE_MODE = 'stretch'`)** ให้ตรงกับภาพฝึก (Roboflow "Stretch") ใช้แบบเดียวกันทั้งเซิร์ฟเวอร์และหน้า simulator
 * **เก็บกรอบวัวทุกตัวทุกภาพ** (`cctv_behavior_telemetry.detections`) เพื่อเลือกวัวย้อนหลัง แก้ตัวกลางทาง และใช้เป็นข้อมูลฝึกโมเดลต่อ แต่หน้า farm_detail **แสดงเฉพาะวัวเป้าหมาย**

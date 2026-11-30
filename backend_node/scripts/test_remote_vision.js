@@ -3,6 +3,7 @@
 // - POST /api/camera/snapshot: เก็บภาพเข้าคิว ตอบ 202 ไม่เรียก YOLO, Storage ล้ม = 503 + บันทึก busy
 // - processQueued: ตัดสินโหมดเก็บทุกภาพจากเวลาที่ได้รับ, telemetry ใช้เวลาถ่าย, end_to_end รวมเวลารอคิว
 // - worker (runBatch): ทำตามลำดับเวลา ลบเมื่อเสร็จ, พลาด = ลองใหม่โดยไม่ข้ามภาพ, พลาด 3 ครั้ง = ย้ายไป pending-failed/
+// - เน็ต/ฐานข้อมูลล่ม: ไม่นับเป็นภาพเสีย ไม่ย้ายไป failed · ภาพที่มีผลแล้วไม่ประมวลผลซ้ำ
 // - worker 2 ตัวพร้อมกัน: จองภาพก่อน ภาพละ 1 ครั้งเท่านั้น · ไฟล์ล็อกกันเปิดซ้ำบนเครื่องเดียว · คืนภาพที่ค้างใน processing/
 // ฐานข้อมูล / Storage / YOLO จำลองทั้งหมด (ไม่ต่อของจริง)
 const assert = require('assert')
@@ -20,6 +21,10 @@ const stub = (rel, exports) => {
 stub('../app/config/db', {
     query: async (sql, p = []) => {
         if (sql.includes("to_jsonb(d)->>'camera_interval_sec'")) return { rows: [{ s: state.interval, collect_until: state.collectUntil }] }
+        if (sql.includes('SELECT 1 FROM cctv_behavior_telemetry')) {
+            if (state.dbDown) throw Object.assign(new Error('getaddrinfo ENOTFOUND aws-0-ap-southeast-2.pooler.supabase.com'), { code: 'ENOTFOUND' })
+            return { rows: state.telemetry.some(t => t[1] === p[0] && t[2] === p[1]) ? [{ '?column?': 1 }] : [] }
+        }
         if (sql.includes('INSERT INTO cctv_behavior_telemetry')) { state.telemetry.push(p); return { rows: [{ id: state.telemetry.length }] } }
         if (sql.includes('INSERT INTO tb_camera_frames')) { state.frames.push(p); return { rows: [] } }
         if (sql.includes('FROM cctv_cameras') || sql.includes('tb_cow_tracking_targets') || sql.includes('detections')) return { rows: [] }
@@ -67,7 +72,7 @@ const storage = {
 }
 const queue = require('../app/services/visionQueue')
 queue._setClient(storage)
-const { runBatch, acquireLock, releaseLock, MAX_ATTEMPTS } = require('./local_vision_worker')
+const { runBatch, acquireLock, releaseLock, isNetworkError, MAX_ATTEMPTS } = require('./local_vision_worker')
 
 ;(async () => {
     // ---- ชื่อไฟล์คิว ----
@@ -157,6 +162,29 @@ const { runBatch, acquireLock, releaseLock, MAX_ATTEMPTS } = require('./local_vi
         assert.ok([...files.keys()].some(k => k.startsWith('pending-failed/')), 'moved to failed')
         assert.strictEqual((await queue.listPending()).length, 0)
         assert.strictEqual(calls, MAX_ATTEMPTS + 1)
+
+        // ---- เน็ตมหาวิทยาลัยบล็อก DNS ฐานข้อมูล (30 พ.ย.): รอ ไม่ย้ายภาพไป failed ไม่ว่าจะลองกี่รอบ ----
+        await shot(now - 40)
+        state.dbDown = true
+        for (let i = 0; i < MAX_ATTEMPTS + 2; i++) {
+            r = await runBatch({ queue, processQueued: camera._processQueued, attempts, log: () => {} })
+            assert.ok(r.offline, 'offline flagged'); assert.strictEqual(r.failed, 0)
+        }
+        assert.strictEqual((await queue.listPending()).length, 1, 'image back in queue')
+        assert.ok(![...files.keys()].some(k => k.startsWith('pending-failed/') && k.includes(String(now - 40).padStart(10, '0'))), 'not moved to failed')
+        state.dbDown = false
+        r = await runBatch({ queue, processQueued: camera._processQueued, attempts, log: () => {} })
+        assert.strictEqual(r.done, 1)
+        assert.ok(isNetworkError(Object.assign(new Error('x'), { cause: { code: 'ECONNRESET' } })))
+        assert.ok(isNetworkError(new Error('fetch failed')))
+        assert.ok(!isNetworkError(new Error('unexpected channels 4')))
+
+        // ---- ภาพเดิมกลับมาในคิวทั้งที่มีผลแล้ว: ไม่บันทึกซ้ำ ----
+        const rows = state.telemetry.length
+        const calls0 = state.detectCalls
+        files.set(`pending/${queue.queueName({ capturedAt: new Date((now - 40) * 1000), farmId: FARM, deviceId: DEV, receivedAt: new Date() })}`, JPEG)
+        r = await runBatch({ queue, processQueued: camera._processQueued, attempts, log: () => {} })
+        assert.strictEqual(r.done, 1); assert.strictEqual(state.telemetry.length, rows, 'no duplicate row'); assert.strictEqual(state.detectCalls, calls0, 'no YOLO rerun')
 
         // ---- worker 2 ตัวพร้อมกัน (29 พ.ย. เผลอเปิดซ้อน ภาพเดียวได้ 2 แถว): ภาพละ 1 ครั้ง ----
         for (let i = 0; i < 6; i++) await shot(now - 60 + i)

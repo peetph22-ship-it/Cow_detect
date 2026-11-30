@@ -12,6 +12,9 @@
  * env: VISION_THREADS (ค่าเริ่มต้น 4 บนเครื่องนี้), WORKER_POLL_SEC (ค่าเริ่มต้น 5)
  * โน้ตบุ๊กปิด/เน็ตหลุด: ภาพรอในคิว เปิดใหม่แล้วทำต่อจากภาพเก่าสุด
  * ภาพที่ประมวลผลไม่สำเร็จ 3 ครั้งติด ย้ายไป pending-failed/ (คิวไม่ค้าง)
+ * เน็ตหลุด / ต่อฐานข้อมูลไม่ได้ (เช่น เน็ตมหาวิทยาลัยบล็อก DNS ของ Supabase pooler, 30 พ.ย.) ไม่นับเป็นภาพเสีย:
+ *   คืนภาพเข้าคิว แล้วรอนานขึ้นเรื่อย ๆ (สูงสุด 60 วิ) จนเน็ตกลับมา ภาพไม่ถูกย้ายไป failed
+ * ภาพที่มีผลในฐานข้อมูลแล้ว (เวลาถ่ายเดียวกัน) ไม่ประมวลผลซ้ำ (กันแถวซ้ำเมื่อพังหลังบันทึกผลไปแล้ว)
  * กันประมวลผลซ้ำ: จองภาพ (ย้ายไป processing/) ก่อนทำ worker อื่นจองซ้ำไม่ได้
  *   + เครื่องเดียวกันเปิดได้ทีละตัว (ไฟล์ล็อก) เปิดซ้ำจะบอกว่ามีตัวที่รันอยู่แล้วแล้วจบ
  */
@@ -24,6 +27,16 @@ if (!process.env.VISION_THREADS) process.env.VISION_THREADS = '4'
 const MAX_ATTEMPTS = 3
 const POLL_MS = Math.max(1, Number(process.env.WORKER_POLL_SEC || 5)) * 1000
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+
+// ผิดพลาดเพราะเน็ต/เชื่อมต่อ (ลองใหม่ได้เรื่อย ๆ) ไม่ใช่เพราะภาพหรือข้อมูลเสีย
+const NET_CODES = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE', 'ECONNABORTED', '57P01', '57P03', '08000', '08001', '08003', '08006'])
+const isNetworkError = (err) => {
+    for (let e = err, i = 0; e && i < 4; e = e.cause, i++) {
+        if (NET_CODES.has(e.code) || NET_CODES.has(e.errno)) return true
+        if (/fetch failed|socket hang up|Connection terminated|connection timeout|timeout exceeded|getaddrinfo|network/i.test(String(e.message || ''))) return true
+    }
+    return false
+}
 const bkk = (d) => new Date(d).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour12: false })
 
 // เครื่องเดียวรันได้ทีละตัว: ไฟล์ล็อกเก็บ PID ถ้า PID นั้นยังมีชีวิตอยู่ = มี worker รันอยู่แล้ว
@@ -42,26 +55,35 @@ const releaseLock = (file = LOCK_FILE) => {
 }
 
 /**
- * ทำคิวรอบเดียว (ภาพที่ list ได้ในรอบนี้) คืน { done, failed, retry, skipped, empty }
+ * ทำคิวรอบเดียว (ภาพที่ list ได้ในรอบนี้) คืน { done, failed, retry, skipped, empty, offline }
+ * offline = เน็ต/ฐานข้อมูลไม่ตอบ: คืนภาพเข้าคิวโดยไม่นับครั้ง แล้วหยุดรอบนี้
  * ทุกภาพต้องจอง (queue.claim) ก่อน ภาพที่ worker อื่นจองไปแล้วจะถูกข้าม (skipped)
  * deps: { queue: visionQueue, processQueued(meta, jpeg), attempts: Map, log, shouldStop() }
  */
 const runBatch = async ({ queue, processQueued, attempts, log = console.log, shouldStop = () => false, limit = 50 }) => {
     const items = await queue.listPending(limit)
-    const stats = { done: 0, failed: 0, retry: 0, skipped: 0, empty: items.length === 0 }
+    const stats = { done: 0, failed: 0, retry: 0, skipped: 0, empty: items.length === 0, offline: false }
     for (const meta of items) {
         if (shouldStop()) break
         const t0 = Date.now()
         if (!(await queue.claim(meta.name))) { stats.skipped++; continue }
         try {
             const jpeg = await queue.download(meta.name)
-            await processQueued(meta, jpeg)
+            const r = await processQueued(meta, jpeg)
             await queue.remove(meta.name)
             attempts.delete(meta.name)
             stats.done++
             const lag = Math.round((Date.now() - meta.receivedAt.getTime()) / 1000)
-            log(`[Worker] ${bkk(meta.capturedAt)} ภาพจากฟาร์ม ${meta.farmId.slice(0, 8)} เสร็จใน ${Date.now() - t0} ms (รอคิว ${lag} วิ)`)
+            log(r && r.alreadyDone
+                ? `[Worker] ${bkk(meta.capturedAt)} มีผลในฐานข้อมูลแล้ว ไม่ประมวลผลซ้ำ (ลบออกจากคิว)`
+                : `[Worker] ${bkk(meta.capturedAt)} ภาพจากฟาร์ม ${meta.farmId.slice(0, 8)} เสร็จใน ${Date.now() - t0} ms (รอคิว ${lag} วิ)`)
         } catch (err) {
+            if (isNetworkError(err)) {
+                try { await queue.release(meta.name) } catch (e) { /* เน็ตหลุดอยู่: ค้างใน processing/ แล้วถูกคืนเองตอนเปิด worker ครั้งหน้า */ }
+                stats.offline = true
+                stats.offlineError = err.message
+                break
+            }
             const n = (attempts.get(meta.name) || 0) + 1
             attempts.set(meta.name, n)
             if (n >= MAX_ATTEMPTS) {
@@ -114,6 +136,13 @@ const main = async () => {
         try {
             const s = await runBatch({ queue, processQueued: camera._processQueued, attempts, shouldStop: () => stop })
             total += s.done
+            if (s.offline) {
+                backoff = Math.min(60000, backoff ? backoff * 2 : 5000)
+                console.warn(`[Worker] เน็ตหรือฐานข้อมูลไม่ตอบ (${s.offlineError}) ภาพรอในคิว ลองใหม่ใน ${backoff / 1000} วิ · ถ้าอยู่ในเน็ตที่บล็อก ให้ใช้ hotspot มือถือ`)
+                if (once) break
+                await sleep(backoff)
+                continue
+            }
             backoff = 0
             if (s.empty) {
                 if (once) break
@@ -137,4 +166,4 @@ const main = async () => {
 
 if (require.main === module) main().catch(err => { console.error('[Worker] error:', err.stack || err.message); process.exit(1) })
 
-module.exports = { runBatch, acquireLock, releaseLock, MAX_ATTEMPTS }
+module.exports = { runBatch, acquireLock, releaseLock, isNetworkError, MAX_ATTEMPTS }

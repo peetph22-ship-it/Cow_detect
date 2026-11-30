@@ -223,7 +223,14 @@ const processSnapshot = async (device, capturedAt, jpeg, opts = {}) => {
 
 // ภาพจากคิว (VISION_MODE=remote) ที่ worker ดึงมา: meta = visionQueue.parseQueueName(...)
 // ตัดสินโหมดเก็บภาพทุกภาพจากเวลาที่ server ได้รับภาพ เหมือนตอนประมวลผลบน server
+// ภาพที่มีผลแล้ว (ฟาร์มเดียวกัน เวลาถ่ายเดียวกัน) คืน { alreadyDone: true } ไม่ประมวลผลซ้ำ
+// กันแถวซ้ำเมื่อ worker พังหลังบันทึกผลไปแล้ว (เช่น เน็ตหลุดตอนอัปโหลดภาพล่าสุด) แล้วลองภาพเดิมใหม่
 const processQueued = async (meta, jpeg) => {
+    const done = await db.query(
+        `SELECT 1 FROM cctv_behavior_telemetry WHERE farm_id = $1 AND "timestamp" = $2 AND is_simulation = false LIMIT 1`,
+        [meta.farmId, meta.capturedAt.toISOString()]
+    )
+    if (done.rows.length) return { alreadyDone: true }
     const settings = await getCameraSettings(meta.deviceId)
     const collect = isCollecting(settings, meta.receivedAt)
     const device = { id: meta.deviceId, farmId: meta.farmId, serial: null }
