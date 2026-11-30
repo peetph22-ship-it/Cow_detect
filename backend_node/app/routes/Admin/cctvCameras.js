@@ -17,6 +17,7 @@ const adminOnly = [verifyToken, requireRole('admin')]
 const isUUID = (str) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(str || '').trim())
 
 const { buildRtspUrls } = require('../../services/rtspUrls')
+const { buildHerdCsv } = require('../../services/herdExport')
 
 // -----------------------------------------------------------------
 // 1. GET /api/Admin/farms/:farmId/cameras
@@ -352,6 +353,24 @@ router.delete('/:cameraId', adminOnly, async (req, res) => {
 // 4. GET /api/Admin/farms/:farmId/behavior-telemetry
 // Get rolling 5-minute behavior telemetry for charts and Cockpit
 // -----------------------------------------------------------------
+// GET /api/Admin/farms/:farmId/cameras/telemetry/export?date=YYYY-MM-DD
+// CSV ผล YOLO ทั้งคอกรายภาพ 1 วัน + อุณหภูมิ/ความชื้น/THI ณ เวลาภาพ (services/herdExport.js)
+router.get('/telemetry/export', adminOnly, async (req, res) => {
+    const farmId = req.params.farmId
+    if (!isUUID(farmId)) return res.status(400).json({ success: false, message: 'Invalid Farm UUID' })
+    try {
+        const out = await buildHerdCsv(farmId, req.query.date)
+        res.set('Content-Type', 'text/csv; charset=utf-8')
+        res.set('Content-Disposition', `attachment; filename="${out.filename}"`)
+        res.set('Cache-Control', 'no-store')
+        return res.send(out.csv)
+    } catch (err) {
+        if (err.status === 400) return res.status(400).json({ success: false, message: err.message })
+        console.error('[CCTV Router] herd export error:', err.message)
+        return res.status(500).json({ success: false, message: 'ส่งออกข้อมูลทั้งคอกไม่สำเร็จ' })
+    }
+})
+
 router.get('/telemetry', adminOnly, async (req, res) => {
     const farmId = req.params.farmId
     if (!isUUID(farmId)) {

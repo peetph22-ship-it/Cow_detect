@@ -1257,6 +1257,16 @@
               <ApexChart type="line" height="190" :options="herdLyingOptions" :series="herdLyingSeries" />
               <template #fallback><div class="h-[190px]"></div></template>
             </ClientOnly>
+            <!-- ส่งออกผลทั้งคอกรายภาพ (เวลา, จำนวนวัวแต่ละท่า, THI ณ เวลาภาพ) ไม่ต้องจดเอง -->
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <input v-model="herdExportDate" type="date" :max="todayBkk" aria-label="วันที่ส่งออก"
+                class="h-8 px-2 rounded-lg bg-[#f0f4f2] text-xs font-bold text-[#24433a] border-0 outline-none" />
+              <button type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold border border-[#e5ece9] bg-white text-[#24433a] hover:border-[#24433a]/40 cursor-pointer disabled:opacity-50 flex items-center gap-1"
+                :disabled="herdExporting" @click="exportHerdCsv">
+                <v-icon icon="mdi-file-delimited-outline" size="14" />{{ herdExporting ? 'กำลังสร้างไฟล์...' : 'ส่งออก CSV ทั้งคอกรายภาพ' }}
+              </button>
+              <span v-if="herdExportError" class="text-xs font-bold text-rose-600">{{ herdExportError }}</span>
+            </div>
             <p v-if="cameraHourly.length && !cameraHourlyCowImages" class="text-[11px] font-bold text-amber-700 bg-amber-50 rounded-lg px-2 py-1.5">มีภาพ {{ cameraHourlyImages }} ภาพ แต่ไม่เห็นวัวในภาพเลย · ตรวจมุมกล้อง (หรือวัวไม่อยู่ในคอก) · ภาพที่ไม่เห็นวัวไม่นับเป็น % นอน</p>
             <p v-if="cameraHourly.length" class="text-[10px] text-[#718078]">เส้นประเขียว = เกณฑ์สากล 85% (ต่ำกว่าเส้น = โคนอนพักน้อย) · เส้นขาด = ชั่วโมงที่ไม่มีภาพหรือไม่เห็นวัว</p>
             <p v-else class="text-[11px] text-[#718078]">ยังไม่มีภาพจากกล้องใน 24 ชม. ที่ผ่านมา</p>
@@ -1532,6 +1542,33 @@ const farmMethod = ref(null)
 const editingCamera = ref(null)
 const cameraHourly = computed(() => cameraBehavior.value?.hourly || [])
 const cameraHourlyImages = computed(() => cameraHourly.value.reduce((n, h) => n + (Number(h.images) || 0), 0).toLocaleString('th-TH'))
+// ส่งออก CSV ทั้งคอกรายภาพ 1 วัน (GET /farms/:id/cameras/telemetry/export)
+const todayBkk = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+const herdExportDate = ref(todayBkk)
+const herdExporting = ref(false)
+const herdExportError = ref('')
+const exportHerdCsv = async () => {
+  herdExporting.value = true
+  herdExportError.value = ''
+  try {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+    const res = await axios.get(`${getNodeApiBase()}/Admin/farms/${farmId.value}/cameras/telemetry/export`, {
+      params: { date: herdExportDate.value },
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      responseType: 'blob'
+    })
+    const name = /filename="([^"]+)"/.exec(res.headers['content-disposition'] || '')?.[1] || `herd_${herdExportDate.value}.csv`
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(res.data)
+    a.download = name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  } catch (err) {
+    herdExportError.value = 'ส่งออกไม่สำเร็จ'
+  } finally {
+    herdExporting.value = false
+  }
+}
 // ภาพที่เห็นวัวอย่างน้อย 1 ตัว (server เก่าที่ยังไม่ส่ง images_with_cows: ถือว่าทุกภาพเห็นวัว)
 const cameraHourlyCowImages = computed(() => cameraHourly.value.reduce((n, h) => n + (Number(h.images_with_cows ?? h.images) || 0), 0))
 // กราฟเส้น % นอนรายชั่วโมง: เติมชั่วโมงที่ไม่มีภาพเป็น null (เส้นขาด) เวลาไทยเสมอ (+7 ชม. แล้วอ่านแบบ UTC)

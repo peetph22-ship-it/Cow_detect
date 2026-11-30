@@ -72,6 +72,8 @@ router.get('/', verifyToken, requireRole('admin'), async (req, res) => {
                 c.model,
                 c.ip_address,
                 c.rtsp_port,
+                c.http_port,
+                c.username,
                 c.channel_no,
                 c.is_active,
                 c.is_simulation,
@@ -167,7 +169,13 @@ router.get('/', verifyToken, requireRole('admin'), async (req, res) => {
                     warnings: []
                 },
                 is_simulation: cam.is_simulation,
-                is_camera: true
+                is_camera: true,
+                // ข้อมูลกล้องสำหรับฟอร์มแก้ไขกล้อง (ไม่มีรหัสผ่าน: รหัสเก็บเข้ารหัสไว้ ไม่ส่งออกหน้าเว็บ)
+                camera: {
+                    id: cam.id, farm_id: cam.farm_id, camera_name: cam.camera_name, barn_unit: cam.barn_unit,
+                    brand: cam.brand, model: cam.model, ip_address: cam.ip_address, rtsp_port: cam.rtsp_port,
+                    http_port: cam.http_port, username: cam.username, channel_no: cam.channel_no, is_simulation: cam.is_simulation
+                }
             }
         })
 
