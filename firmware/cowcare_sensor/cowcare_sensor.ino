@@ -86,7 +86,7 @@ const size_t CAM_BUF_HEAP  = 200UL * 1024UL;   // บอร์ดที่ไม
 const unsigned long readInterval   = 2000;   // อ่านเซ็นเซอร์ทุก 2 วินาที
 const unsigned long sampleInterval = 15000;  // บันทึก/ส่งทุก 15 วินาที
 const unsigned long HEARTBEAT_MS = 5UL * 60UL * 1000UL;  // รายงานสถานะกล่องทุก 5 นาที
-const char* FW_VERSION = "1.6.3";  // 1.6.3: ใช้เวลาหลังซิงก์ NTP ของรอบนี้เท่านั้น (หลังรีเซ็ตนาฬิกาคลาด) + กล้องถ่ายตามนาฬิกาคงที่ (เดิมรอบละ ~15.7 วิ = ภาพขาด ~5%) + พักกล้องเมื่อ server ตอบ 5xx/ไม่ตอบ + รอส่งภาพไม่เกิน 15 วิ, 1.6.2: ค่าเซ็นเซอร์ไม่รอตอนกล้องส่งภาพ (เข้าคิวแทน กล้องหลีกให้), 1.6.1: ส่งค่าตามนาฬิกาคงที่ทุก 15 วิ (เดิมรอบละ 16 วิ), 1.6.0: SHT40 I2C + watchdog, 1.5.0: รอบถ่ายภาพตั้งจากหน้าเว็บได้ (next_interval_sec)
+const char* FW_VERSION = "1.6.4";  // 1.6.4: ลดกำลังส่ง Wi-Fi ตามสัญญาณ (ลดไฟกระชากตอนส่งภาพ), 1.6.3: ใช้เวลาหลังซิงก์ NTP ของรอบนี้เท่านั้น (หลังรีเซ็ตนาฬิกาคลาด) + กล้องถ่ายตามนาฬิกาคงที่ (เดิมรอบละ ~15.7 วิ = ภาพขาด ~5%) + พักกล้องเมื่อ server ตอบ 5xx/ไม่ตอบ + รอส่งภาพไม่เกิน 15 วิ, 1.6.2: ค่าเซ็นเซอร์ไม่รอตอนกล้องส่งภาพ (เข้าคิวแทน กล้องหลีกให้), 1.6.1: ส่งค่าตามนาฬิกาคงที่ทุก 15 วิ (เดิมรอบละ 16 วิ), 1.6.0: SHT40 I2C + watchdog, 1.5.0: รอบถ่ายภาพตั้งจากหน้าเว็บได้ (next_interval_sec)
 
 // Watchdog: งานไหนค้างเกินนี้ (loop หรือกล้อง) = รีบูต ต้องนานกว่างานที่ช้าที่สุด (รอคิวเน็ต 60 วิ + ส่งภาพ 30 วิ)
 const uint32_t WDT_TIMEOUT_S = 180;
@@ -667,6 +667,28 @@ void pendingPush(int16_t t100, uint16_t h100) {
     pendingCount = PENDING_MAX - 1;
   }
   pending[pendingCount++] = { millis(), t100, h100 };
+}
+
+// -----------------------------------------------------
+// กำลังส่ง Wi-Fi ตามความแรงสัญญาณ
+// ค่าเริ่มต้นของ ESP32-S3 คือเต็มกำลัง (~20 dBm) ตอนส่งภาพ HTTPS กินไฟพุ่งสูงเป็นช่วงสั้น ๆ
+// 29 พ.ย.: บนอะแดปเตอร์ 12 V ที่ใช้ร่วมกับกล้อง (ไฟอินฟราเรดเปิด) กล่องรีบูตวน · บนไฟ USB นิ่ง
+// สัญญาณแรงอยู่แล้วไม่ต้องส่งเต็มกำลัง: ลดไฟกระชากโดยไม่เสียการเชื่อมต่อ (แก้ต้นเหตุคือไฟเลี้ยงต้องพอ)
+//   RSSI > -60 dBm -> 11 dBm · -60..-70 -> 15 dBm · อ่อนกว่า -70 -> เต็มกำลัง 19.5 dBm
+// -----------------------------------------------------
+unsigned long lastTxTune = 0;
+wifi_power_t txPowerNow = WIFI_POWER_19_5dBm;
+void tuneTxPower(bool force) {
+  lastTxTune = millis();
+  int rssi = WiFi.RSSI();
+  if (rssi == 0) return;
+  wifi_power_t want = rssi > -60 ? WIFI_POWER_11dBm : rssi > -70 ? WIFI_POWER_15dBm : WIFI_POWER_19_5dBm;
+  // เผื่อ 3 dB ก่อนลดกำลัง (กันสลับไปมาเมื่อสัญญาณแกว่งรอบเส้นแบ่ง)
+  if (!force && want < txPowerNow && rssi < (want == WIFI_POWER_11dBm ? -57 : -67)) return;
+  if (!force && want == txPowerNow) return;
+  WiFi.setTxPower(want);
+  txPowerNow = want;
+  Serial.printf("[WiFi] rssi %d dBm -> tx power %.1f dBm\n", rssi, (int)want / 4.0f);
 }
 
 // -----------------------------------------------------
@@ -1441,9 +1463,10 @@ void loop() {
     bool wifiUp = WiFi.status() == WL_CONNECTED;
     if (wifiUp != lastWifiUp) {
       lastWifiUp = wifiUp;
-      if (wifiUp) Serial.printf("[WiFi] connected, IP %s\n", WiFi.localIP().toString().c_str());
+      if (wifiUp) { Serial.printf("[WiFi] connected, IP %s\n", WiFi.localIP().toString().c_str()); tuneTxPower(true); }
       else Serial.println("[WiFi] disconnected");
     }
+    if (wifiUp && now - lastTxTune > 60000UL) tuneTxPower(false);
     if (!wifiUp && now - lastReconnect > 30000UL) {
       lastReconnect = now;
       Serial.println("[WiFi] reconnecting...");
