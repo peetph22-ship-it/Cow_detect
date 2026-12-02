@@ -82,9 +82,7 @@ router.get('/', verifyToken, requireRole('admin'), async (req, res) => {
                 warning: warningCount,
                 normal: 0
             },
-            alerts,
-            connection: connectionStatus(lastDataAt),
-            offline_events: offlineEvents
+            alerts
         })
     } catch (err) {
         console.error('[Admin Alerts List Error]:', err.message)
@@ -155,7 +153,9 @@ router.get(['/farm/:farmId', '/:farmId'], verifyToken, requireRole('admin'), asy
                 moderate: moderateCount,
                 warning: warningCount
             },
-            alerts
+            alerts,
+            connection: connectionStatus(lastDataAt),
+            offline_events: offlineEvents
         })
     } catch (err) {
         console.error('[Admin Farm Alerts Detail Error]:', err.message)

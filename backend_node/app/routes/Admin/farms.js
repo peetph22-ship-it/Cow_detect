@@ -185,10 +185,15 @@ router.get('/all', verifyToken, requireRole('admin'), async (req, res) => {
     }
 })
 
-// 2. GET: /api/Admin/farms/user_farms
+// 2. GET: /api/Admin/farms/user_farms (ไม่ส่งคอลัมน์ password ออกไป)
 router.get('/user_farms', verifyToken, requireRole('admin'), async (req, res) => {
     try {
-        const { rows } = await db.query(`SELECT * FROM tb_users WHERE role = 'farmer' ORDER BY id_users DESC`)
+        const { rows } = await db.query(`
+            SELECT id_users, email, phone, name_users, role, status, organization, line_user_id, last_login_at, created_at, updated_at
+            FROM tb_users
+            WHERE role = 'farmer'
+            ORDER BY id_users DESC
+        `)
         res.json({
             rows,
             status: 200,

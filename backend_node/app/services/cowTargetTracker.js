@@ -108,7 +108,7 @@ const advance = async (client, target, frames) => {
     await client.query(`
         UPDATE tb_cow_tracking_targets
         SET state = $2::jsonb, processed_until = $3, lost_at = $4, active = ($4::timestamptz IS NULL), ended_at = CASE WHEN $4::timestamptz IS NULL THEN NULL ELSE NOW() END
-        WHERE id = $1
+        WHERE id = $1 AND active
     `, [target.id, JSON.stringify(state), lastFrameAt, lostAt])
     return { processed: observations.length, lostAt }
 }
