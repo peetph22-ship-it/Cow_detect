@@ -54,7 +54,7 @@
         </span>
       </div>
       <span v-else class="text-white/60">—</span>
-      <span class="text-white/60">#เลข = เลขวัวที่ระบบตั้ง (คงที่ข้ามภาพ) · อัปเดตเองทุก 1 นาที</span>
+      <span class="text-white/60">#เลข = เลขวัวที่ระบบตั้ง (คงที่ข้ามภาพ) · อัปเดตเองทุก {{ intervalLabel }}</span>
     </div>
   </div>
 </template>
@@ -67,7 +67,8 @@ import { getNodeApiBase } from '~/API/baseAPI'
 const props = defineProps({
   farmId: { type: String, required: true },
   // กล้องหลักของฟาร์ม (cctv_cameras) ไม่มี = ยังไม่ผูกกล้อง
-  camera: { type: Object, default: null }
+  camera: { type: Object, default: null },
+  intervalSec: { type: Number, default: null }
 })
 const emit = defineEmits(['add-camera'])
 
@@ -125,12 +126,55 @@ const load = async () => {
   }
 }
 
-// อัปเดตทุก 1 นาที (ข้ามตอนแท็บไม่ได้เปิดดู)
+// รีเฟรชตามรอบกล้อง (ขั้นต่ำ 15 วิ) และหยุดเมื่อแท็บซ่อน แบบเดียวกับหน้า farm_detail
+const MIN_REFRESH_SEC = 15
+const effectiveIntervalSec = computed(() => {
+  const raw = Number(
+    data.value?.interval_sec ??
+    data.value?.camera_interval_sec ??
+    data.value?.latest?.interval_sec ??
+    props.camera?.interval_sec ??
+    props.camera?.camera_interval_sec ??
+    props.intervalSec
+  )
+  return Number.isFinite(raw) && raw >= MIN_REFRESH_SEC ? Math.round(raw) : MIN_REFRESH_SEC
+})
+const intervalLabel = computed(() => (
+  effectiveIntervalSec.value % 60 === 0 ? `${effectiveIntervalSec.value / 60} นาที` : `${effectiveIntervalSec.value} วินาที`
+))
+
+const stopTimer = () => {
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
+}
+
+const startTimer = () => {
+  stopTimer()
+  timer = setInterval(() => {
+    if (document.hidden) return
+    now.value = Date.now()
+    load()
+  }, effectiveIntervalSec.value * 1000)
+}
+
+const onVisible = () => {
+  if (document.hidden) return
+  now.value = Date.now()
+  load()
+}
+
 onMounted(() => {
   load()
-  timer = setInterval(() => { now.value = Date.now(); if (!document.hidden) load() }, 60000)
+  startTimer()
+  document.addEventListener('visibilitychange', onVisible)
 })
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onVisible)
+  stopTimer()
+})
+watch(effectiveIntervalSec, startTimer)
 watch(() => props.farmId, load)
 defineExpose({ load })
 </script>
