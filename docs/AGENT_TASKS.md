@@ -77,4 +77,7 @@
 
 ## สิ่งที่เจอระหว่างทำ (agent จดต่อท้ายตรงนี้ ไม่ต้องแก้เอง)
 
--
+- `docs/SITE_SURVEY_CHECKLIST.md` ข้อความเดิมในหัวข้อ A/C ยังระบุ `firmware 1.5.0`, `สาย RS485`, วันที่ `25 พ.ย. 2569` และ `รอบถ่ายภาพ 60 วินาที` (ไม่ได้แก้ส่วนเดิม คงไว้เฉพาะเพิ่มหัวข้อใหม่ตามงาน C)
+- `CameraLatestView.vue` พร้อมรับ `interval_sec` จาก response หรือ prop แต่ปัจจุบัน `GET /api/Admin/farms/:farmId/cow-target` ยังไม่ได้คืน `interval_sec` และ `farm_detail-[id].vue` ยังไม่ได้ส่ง prop `:interval-sec` จึงใช้ค่าเริ่มต้น 15 วิ (ถ้าต้องการปรับตามรอบกล้องจากหน้าเว็บจริง ควรคืน `interval_sec` ใน `cowTarget.js` หรือส่งจาก `farm_detail-[id].vue`)
+- เครื่องนี้ไม่มี `rsvg-convert` จึงแปลง `wiring_diagram.svg` เป็น PNG ชั่วคราวด้วย `sharp` แล้วฝังลง `CowCare_AI_scope_and_technology.docx` · บล็อก `mermaid` ในหัวข้อ 3 ถูก pandoc แปลงเป็น code block (ถ้าต้องการภาพแผนผังใน Word อาจแปลงเป็น PNG ภายหลัง)
+- `docs/COWCARE_PROJECT_MASTER_OVERVIEW.md` บรรทัด 124 ยังเขียนว่าหน้าเว็บดึงผลกล้องทุก ~1 นาที (ตอนนี้ `CameraLatestView` ดึงภาพล่าสุดทุก 15 วิ ส่วน `fetchCameraBehavior()` ยังดึงทุก ~1 นาที)
