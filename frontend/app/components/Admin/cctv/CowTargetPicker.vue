@@ -226,6 +226,20 @@ const openDialog = async () => {
   await loadStatus()
 }
 
+// เปิดจากกรอบวัวที่คลิกบนจอภาพใหญ่โดยตรง: ใช้ภาพและลำดับกรอบเดียวกับที่ผู้ใช้เห็น
+const openFromLatest = async (boxIndex, latestSnapshot = null) => {
+  message.value = ''
+  tab.value = 'latest'
+  if (!status.value) await loadStatus()
+  if (latestSnapshot) {
+    status.value = { ...(status.value || { ready: true, target: null }), latest: latestSnapshot }
+  }
+  tagId.value = target.value?.cow?.tag_id || ''
+  cowName.value = target.value?.cow?.name || ''
+  selected.value = Number.isInteger(boxIndex) ? boxIndex : null
+  dialog.value = true
+}
+
 const confirm = async () => {
   if (!image.value || selected.value == null) return
   busy.value = true
@@ -271,4 +285,5 @@ watch(pastDate, () => { selected.value = null; loadPast() })
 watch(pastSource, () => { selected.value = null })
 watch(() => props.farmId, loadStatus)
 onMounted(loadStatus)
+defineExpose({ loadStatus, openFromLatest })
 </script>

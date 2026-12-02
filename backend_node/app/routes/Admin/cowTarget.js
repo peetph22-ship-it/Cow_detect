@@ -14,9 +14,36 @@ const db = require('../../config/db')
 const { verifyToken, requireRole } = require('../../middleware/authMiddleware')
 const { getLatestImage, listDaySamples, readLatestResult, readSampleResult } = require('../../services/cameraSamples')
 const { selectTarget, stopTarget, getLatestTarget } = require('../../services/cowTargetTracker')
+const { collectState } = require('../../services/collectMode')
 
 const adminOnly = [verifyToken, requireRole('admin')]
 const isUUID = (str) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(str || '').trim())
+
+// รอบถ่ายภาพและโหมดเก็บภาพทุกภาพของกล่องหลักที่ผูกกับฟาร์มนี้ (ไม่ทำให้ route ล่มถ้าไม่มีกล่องหรือยังไม่รัน migration)
+const getFarmCaptureStatus = async (farmId) => {
+    try {
+        const { rows } = await db.query(`
+            SELECT id_devices, serial_no,
+                   (to_jsonb(d)->>'camera_interval_sec')::int AS camera_interval_sec,
+                   to_jsonb(d)->>'collect_started_at' AS collect_started_at,
+                   to_jsonb(d)->>'collect_until' AS collect_until
+            FROM tb_devices d
+            WHERE d.id_farms = $1
+            ORDER BY d.last_seen_at DESC NULLS LAST, d.created_at DESC
+            LIMIT 1
+        `, [farmId])
+        const r = rows[0]
+        if (!r) return { interval_sec: null, device_id: null, collect: null }
+        return {
+            interval_sec: r.camera_interval_sec || null,
+            device_id: r.id_devices,
+            collect: { ...collectState(r), serial_no: r.serial_no || null }
+        }
+    } catch (err) {
+        console.warn('[Cow Target] device capture status failed:', err.message)
+        return { interval_sec: null, device_id: null, collect: null }
+    }
+}
 
 // ตรวจ id ฟาร์มและว่ามีฟาร์มจริง
 const farmGuard = async (req, res, next) => {
@@ -34,7 +61,11 @@ const farmGuard = async (req, res, next) => {
 
 router.get('/', adminOnly, farmGuard, async (req, res) => {
     try {
-        const [tracking, latest] = await Promise.all([getLatestTarget(req.params.farmId), getLatestImage(req.params.farmId)])
+        const [tracking, latest, capture] = await Promise.all([
+            getLatestTarget(req.params.farmId),
+            getLatestImage(req.params.farmId),
+            getFarmCaptureStatus(req.params.farmId)
+        ])
         // วัวเป้าหมายในภาพล่าสุด (ไว้ไฮไลต์บนจอภาพล่าสุด): ผลติดตามของภาพเวลาเดียวกัน
         let target_in_latest = null
         if (tracking?.target?.cow?.id && latest?.captured_at) {
@@ -54,7 +85,7 @@ router.get('/', adminOnly, farmGuard, async (req, res) => {
                 console.warn('[Cow Target] target in latest image:', e.message)
             }
         }
-        return res.json({ success: true, ...tracking, latest, target_in_latest })
+        return res.json({ success: true, ...tracking, latest, target_in_latest, ...capture })
     } catch (err) {
         console.error('[Cow Target] GET error:', err.message)
         return res.status(500).json({ success: false, message: 'ดึงสถานะการติดตามวัวไม่สำเร็จ' })

@@ -19,6 +19,10 @@
       </div>
 
       <div class="flex items-center gap-1.5 self-start lg:self-auto">
+        <span v-if="date === today" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-[11px] font-bold mr-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          อัปเดตสดทุก {{ refreshLabel }}
+        </span>
         <button type="button" class="w-9 h-9 rounded-xl bg-[#f0f4f2] text-[#24433a] hover:bg-[#e5ece9] flex items-center justify-center cursor-pointer" aria-label="วันก่อนหน้า" @click="shiftDay(-1)">
           <v-icon icon="mdi-chevron-left" size="20" />
         </button>
@@ -31,7 +35,7 @@
     </div>
 
     <!-- เลือกวัวที่จะติดตาม (คลิกจากภาพล่าสุดหรือภาพย้อนหลัง) -->
-    <CowTargetPicker :farm-id="farmId" @changed="onTargetChanged" />
+    <CowTargetPicker ref="pickerRef" :farm-id="farmId" @changed="onTargetChanged" />
 
     <!-- ส่งออกข้อมูลวัวตัวนี้ทั้งวัน (เปิดด้วย Excel ได้) · ยังไม่ได้เลือกวัว = ปุ่มกดไม่ได้ พร้อมบอกเหตุผล -->
     <div class="flex flex-wrap items-center gap-2">
@@ -222,7 +226,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import axios from 'axios'
 import { getNodeApiBase } from '~/API/baseAPI'
 import CowTargetPicker from '~/components/Admin/cctv/CowTargetPicker.vue'
@@ -230,8 +234,11 @@ import CowDayImages from '~/components/Admin/cctv/CowDayImages.vue'
 import { hourlyMinutes } from '~/utils/behaviorHourly'
 
 const props = defineProps({
-  farmId: { type: String, required: true }
+  farmId: { type: String, required: true },
+  intervalSec: { type: Number, default: null }
 })
+const emit = defineEmits(['target-changed'])
+const pickerRef = ref(null)
 
 // อ่าน API base ตอน setup เท่านั้น ห้ามเรียกใน callback/setInterval
 const Admin = `${getNodeApiBase()}/Admin`
@@ -279,9 +286,9 @@ const shiftDay = (n) => {
   if (next <= today) date.value = next
 }
 
-const fetchData = async () => {
-  isLoading.value = true
-  error.value = ''
+const fetchData = async ({ silent = false } = {}) => {
+  if (!silent) isLoading.value = true
+  if (!silent) error.value = ''
   try {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
     const res = await axios.get(`${Admin}/farms/${props.farmId}/cow-behavior`, {
@@ -289,11 +296,14 @@ const fetchData = async () => {
       headers: token ? { Authorization: `Bearer ${token}` } : {}
     })
     data.value = res.data?.cow_behavior || null
+    error.value = ''
   } catch (err) {
-    data.value = null
-    error.value = err.response?.data?.message || 'ดึงข้อมูลพฤติกรรมวัวไม่สำเร็จ'
+    if (!silent) {
+      data.value = null
+      error.value = err.response?.data?.message || 'ดึงข้อมูลพฤติกรรมวัวไม่สำเร็จ'
+    }
   } finally {
-    isLoading.value = false
+    if (!silent) isLoading.value = false
   }
 }
 
@@ -323,15 +333,58 @@ const exportCsv = async (kind) => {
   }
 }
 
-watch(date, fetchData)
-watch(() => props.farmId, fetchData)
-onMounted(fetchData)
+// รีเฟรชกราฟพฤติกรรม + สถานะติดตามอัตโนมัติเฉพาะตอนดูข้อมูลวันนี้และแท็บเปิดอยู่
+const MIN_REFRESH_SEC = 15
+const effectiveIntervalSec = computed(() => {
+  const raw = Number(props.intervalSec ?? data.value?.interval_sec)
+  return Number.isFinite(raw) && raw >= MIN_REFRESH_SEC ? Math.round(raw) : MIN_REFRESH_SEC
+})
+const refreshLabel = computed(() => (
+  effectiveIntervalSec.value % 60 === 0 ? `${effectiveIntervalSec.value / 60} นาที` : `${effectiveIntervalSec.value} วินาที`
+))
 
-// เลือกวัวใหม่แล้ว: ไปที่วันของภาพที่เลือก (คำนวณย้อนหลังเริ่มจากวันนั้น)
+let liveTimer = null
+const stopLiveTimer = () => {
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null }
+}
+const tickLive = () => {
+  if (typeof document !== 'undefined' && document.hidden) return
+  if (date.value !== today) return
+  fetchData({ silent: true })
+  pickerRef.value?.loadStatus()
+}
+const startLiveTimer = () => {
+  stopLiveTimer()
+  if (date.value !== today) return
+  liveTimer = setInterval(tickLive, effectiveIntervalSec.value * 1000)
+}
+const onVisible = () => {
+  if (typeof document !== 'undefined' && document.hidden) return
+  if (date.value === today) tickLive()
+}
+
+watch(date, () => { fetchData(); startLiveTimer() })
+watch(effectiveIntervalSec, startLiveTimer)
+watch(() => props.farmId, () => { fetchData(); startLiveTimer() })
+onMounted(() => {
+  fetchData()
+  startLiveTimer()
+  document.addEventListener('visibilitychange', onVisible)
+})
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onVisible)
+  stopLiveTimer()
+})
+
+// เลือกวัวใหม่แล้ว: ไปที่วันของภาพที่เลือก (คำนวณย้อนหลังเริ่มจากวันนั้น) และแจ้งจอภาพด้านบนให้อัปเดตกรอบทันที
 const onTargetChanged = (day) => {
+  emit('target-changed', day)
   if (day && day !== date.value && day <= today) date.value = day
   else fetchData()
 }
+
+const openFromLatest = (boxIndex, latestSnapshot = null) => pickerRef.value?.openFromLatest(boxIndex, latestSnapshot)
+defineExpose({ openFromLatest, refresh: () => fetchData({ silent: true }) })
 
 // ทุกแถวแสดงเสมอ (แม้วันนั้นไม่มีท่านั้น) ด้วยจุดความยาว 0 ที่มองไม่เห็น
 const timelineSeries = computed(() => ROWS.map(r => {

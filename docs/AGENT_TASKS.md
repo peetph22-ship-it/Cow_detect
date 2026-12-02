@@ -35,6 +35,14 @@
 
 ## 3. งานที่มอบหมาย (เรียงตามความสำคัญ ทำทีละงาน คนละ commit)
 
+> **อัปเดต 2 ธ.ค. 2569:** งานเดิม A–D เสร็จและ merge เข้า `main` แล้ว (`1275434`) · งานชุดใหม่ที่เจ้าของโปรเจ็กต์อนุมัติก่อน Code Freeze 5 ธ.ค. คือ **`V1`–`V4`** (แผนโดย Carbon, ลงมือทำโดย Neon, ไม่มี SQL Migration, ไม่แตะ `firmware/`, คง YOLO 480/0.25):
+> - **`V1` (`feat/live-cow-cockpit`):** ส่ง `interval_sec` + สถานะ `collect` จาก `/cow-target`, คลิกกรอบวัวบน `CameraLatestView` เพื่อติดตามได้ทันที, ซิงก์จอภาพ-กราฟสองทาง, Live Auto-Refresh ใน `CowBehaviorTimeline` และแถบควบคุม Collect Mode บน `farm_detail`
+> - **`V2` (`feat/repin-and-cow-selector`):** ปักหมุดซ้ำระดับนาทีจากภาพ `collect/` + Dropdown สลับดูวัวหลายตัว + บันทึก `repin_count`
+> - **`V3` (`fix/consistent-3-postures`):** รวมท่าดื่มน้ำเข้ากับยืนในหน้ารายฝูงและ `herdExport.js` ให้ตรงนิยาม 3 ท่าเปเปอร์
+> - **`V4` (`feat/paper-dataset-tools`):** สคริปต์ `prepare_annotation_set.js` (สุ่มภาพ + YOLO Pre-labels) และเพิ่มสถิติความต่อเนื่องใน `compare_video.js`
+
+### งาน A–D (ชุด 1 ธ.ค. — เสร็จแล้ว ✅)
+
 ### งาน A: รายงานซ้อมตัดสินข้อ "server ยุ่ง" ได้ และไม่แนะนำผิดเรื่อง Wi-Fi
 - ไฟล์: `backend_node/app/services/rehearsalStats.js`, `backend_node/scripts/rehearsal_report.js`, `backend_node/scripts/test_rehearsal_stats.js`
 - ปัญหา 1: ข้อ "server ตอบยุ่ง ≤ 10%" ขึ้น "ตัดสินไม่ได้" ถ้าไม่ได้เปิดโหมดเก็บทุกภาพ ทั้งที่ตาราง `tb_camera_frames` มีสถานะทุกภาพที่ถึง server อยู่แล้ว (`status` = `accepted` / `busy`) → ให้ใช้ `tb_camera_frames` นับ busy เมื่อไม่มีข้อมูลโหมดเก็บทุกภาพ (`hardware_report.js` / `hardwareStats.js` ทำแบบนี้อยู่แล้ว ดูเป็นตัวอย่าง)

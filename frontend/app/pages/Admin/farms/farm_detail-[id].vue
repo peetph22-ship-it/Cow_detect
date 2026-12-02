@@ -1032,7 +1032,7 @@
                 กล้องในคอก &amp; พฤติกรรมฝูง
               </h3>
               <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#D87939]/10 text-[#D87939] border border-[#D87939]/20 uppercase">
-                YOLO26 · ภาพนิ่งทุก 15–60 วินาที
+                YOLO26 · {{ captureIntervalLabel }}
               </span>
               <span 
                 v-if="multimodalStatus" 
@@ -1051,7 +1051,7 @@
               </span>
             </div>
             <p class="text-xs text-[#718078] mt-0.5 font-medium">
-              กล่องเซ็นเซอร์ดึงภาพนิ่งจากกล้องส่งขึ้นระบบ โมเดลตรวจท่าทาง (ยืน นอน กิน ดื่ม) และใส่เลขวัวทุกตัวในทุกภาพ · เลือกวัวเป้าหมายที่การ์ด "พฤติกรรมวัวรายตัว" ด้านล่าง
+              กล่องเซ็นเซอร์ดึงภาพนิ่งจากกล้องส่งขึ้นระบบ โมเดลตรวจท่าทางและใส่เลขวัวทุกตัวในทุกภาพ · คลิกที่กรอบวัวบนจอภาพเพื่อเลือกติดตามได้ทันที
             </p>
           </div>
         </div>
@@ -1144,12 +1144,58 @@
         </button>
       </div>
 
+      <!-- แถบสถานะโหมดเก็บภาพทุกภาพ (Dataset Collect Mode) สำหรับวันเก็บข้อมูลจริง -->
+      <div
+        v-if="cameraCaptureMeta.device_id"
+        class="px-3.5 py-2.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2.5 text-xs"
+        :class="cameraCaptureMeta.collect?.active ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900' : 'bg-[#fafcfb] border-[#e5ece9] text-[#4e6057]'"
+      >
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="w-2 h-2 rounded-full shrink-0" :class="cameraCaptureMeta.collect?.active ? 'bg-emerald-500 animate-pulse' : 'bg-gray-400'"></span>
+          <span class="font-black">โหมดเก็บทุกภาพ (Dataset):</span>
+          <span v-if="cameraCaptureMeta.collect?.active" class="font-bold text-emerald-800">
+            เปิดอยู่ · เหลือ {{ formatCollectRemain(cameraCaptureMeta.collect.remaining_min) }}
+          </span>
+          <span v-else class="font-semibold text-[#718078]">
+            ปิดอยู่ (เก็บเฉพาะภาพตัวอย่างชั่วโมงละ 1 ภาพ)
+          </span>
+          <span v-if="collectError" class="text-rose-600 font-bold">{{ collectError }}</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            class="px-3 py-1 rounded-xl text-[11px] font-bold bg-[#24433a] text-white hover:bg-[#1a322b] cursor-pointer disabled:opacity-50"
+            :disabled="collectBusy"
+            @click="setCollectMode(480)"
+          >
+            {{ collectBusy ? 'กำลังบันทึก...' : (cameraCaptureMeta.collect?.active ? 'ต่อเวลา 8 ชม.' : 'เปิดเก็บทุกภาพ 8 ชม.') }}
+          </button>
+          <button
+            v-if="cameraCaptureMeta.collect?.active"
+            type="button"
+            class="px-3 py-1 rounded-xl text-[11px] font-bold bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer disabled:opacity-50"
+            :disabled="collectBusy"
+            @click="setCollectMode(0)"
+          >
+            หยุดเก็บ
+          </button>
+        </div>
+      </div>
+
       <!-- Main Vision AI Grid: Video Feed (7 Cols) + Cockpit Metrics (5 Cols) -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         
         <!-- ซ้าย: ภาพล่าสุดจากกล้อง (ภาพนิ่งทุก 15–60 วิ ผ่านกล่องเซ็นเซอร์) + กรอบและเลขวัวทุกตัว -->
         <div class="lg:col-span-7">
-          <CameraLatestView :farm-id="farmId" :camera="primaryCamera" @add-camera="isAddCameraModalOpen = true" />
+          <CameraLatestView
+            ref="cameraLatestRef"
+            :farm-id="farmId"
+            :camera="primaryCamera"
+            :interval-sec="cameraCaptureMeta.interval_sec"
+            @add-camera="isAddCameraModalOpen = true"
+            @pick-cow="onPickCowFromCamera"
+            @status="onCameraStatusLoaded"
+          />
         </div>
 
         <!-- Right: Vision Telemetry Cockpit (5 cols) -->
@@ -1283,7 +1329,14 @@
     </div>
 
     <!-- 🟢 4.6 พฤติกรรมวัวรายตัว (ติดตามวัว 1 ตัวจากภาพกล้อง) เทียบ THI วันเดียวกัน -->
-    <CowBehaviorTimeline v-if="farmId" :farm-id="farmId" class="animate-fade-up delay-250" />
+    <CowBehaviorTimeline
+      v-if="farmId"
+      ref="cowTimelineRef"
+      :farm-id="farmId"
+      :interval-sec="cameraCaptureMeta.interval_sec"
+      class="animate-fade-up delay-250"
+      @target-changed="onCowTargetChanged"
+    />
 
     <!-- 🟢 5. 24-Hour Telemetry Audit Table (ประวัติการตรวจวัด) -->
     <div class="bg-white/80 backdrop-blur-xl rounded-[32px] p-6 md:p-8 border border-white/90 shadow-[0_8px_30px_rgba(36,67,58,0.04)] space-y-4 animate-fade-up delay-250">
@@ -1540,6 +1593,60 @@ const cameraBehavior = ref(null)
 const farmStreak = ref(null)
 const farmMethod = ref(null)
 const editingCamera = ref(null)
+const cameraLatestRef = ref(null)
+const cowTimelineRef = ref(null)
+const cameraCaptureMeta = ref({ interval_sec: null, device_id: null, collect: null, target: null })
+const collectBusy = ref(false)
+const collectError = ref('')
+
+const captureIntervalLabel = computed(() => {
+  const sec = Number(cameraCaptureMeta.value.interval_sec)
+  if (!Number.isFinite(sec) || sec <= 0) return 'ภาพนิ่งทุก 15–60 วินาที'
+  return sec % 60 === 0 ? `ภาพนิ่งทุก ${sec / 60} นาที` : `ภาพนิ่งทุก ${sec} วินาที`
+})
+
+const formatCollectRemain = (min) => {
+  const m = Math.max(0, Math.round(Number(min) || 0))
+  if (m < 60) return `${m} นาที`
+  return m % 60 ? `${Math.floor(m / 60)} ชม. ${m % 60} นาที` : `${m / 60} ชม.`
+}
+
+const onCameraStatusLoaded = (meta) => {
+  if (!meta) return
+  cameraCaptureMeta.value = { ...cameraCaptureMeta.value, ...meta }
+}
+
+const onPickCowFromCamera = ({ boxIndex, latest }) => {
+  cowTimelineRef.value?.openFromLatest(boxIndex, latest)
+}
+
+const onCowTargetChanged = () => {
+  cameraLatestRef.value?.load()
+}
+
+const setCollectMode = async (minutes) => {
+  const deviceId = cameraCaptureMeta.value.device_id
+  if (!deviceId) return
+  collectBusy.value = true
+  collectError.value = ''
+  try {
+    const token = getToken()
+    const res = await axios.post(`${Admin}/devices/${deviceId}/collect`, { minutes }, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    })
+    if (res.data?.collect) {
+      cameraCaptureMeta.value = {
+        ...cameraCaptureMeta.value,
+        collect: { ...cameraCaptureMeta.value.collect, ...res.data.collect }
+      }
+    }
+    cameraLatestRef.value?.load()
+  } catch (err) {
+    collectError.value = err.response?.data?.message || 'ตั้งค่าโหมดเก็บภาพไม่สำเร็จ'
+  } finally {
+    collectBusy.value = false
+  }
+}
 const cameraHourly = computed(() => cameraBehavior.value?.hourly || [])
 const cameraHourlyImages = computed(() => cameraHourly.value.reduce((n, h) => n + (Number(h.images) || 0), 0).toLocaleString('th-TH'))
 // ส่งออก CSV ทั้งคอกรายภาพ 1 วัน (GET /farms/:id/cameras/telemetry/export)

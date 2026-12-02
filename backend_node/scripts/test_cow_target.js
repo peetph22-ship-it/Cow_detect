@@ -12,7 +12,7 @@ const stand = (cx) => ({ cls: 'standing', score: 0.9, x1: cx - 0.06, y1: 0.40, x
 const NEIGHBOUR = lie(0.70)
 
 // ---- ฐานข้อมูลจำลอง ----
-const db = { tableReady: true, cows: [], targets: [], obs: [], telemetry: [] }
+const db = { tableReady: true, cows: [], targets: [], obs: [], telemetry: [], devices: [] }
 // ภาพทุก 1 นาที 30 ภาพ: วัวเป้าหมายนอนที่ 0.49 แล้วลุกยืนนาทีที่ 20 วัวข้าง ๆ นอนตลอด
 for (let m = 0; m < 30; m++) {
     db.telemetry.push({ id: 100 + m, farm_id: FARM, camera_id: null, timestamp: at(m), detections: { boxes: [m < 20 ? lie(0.49) : stand(0.49), NEIGHBOUR] } })
@@ -23,6 +23,10 @@ const query = async (sql, p = []) => {
     if (/^\s*(BEGIN|COMMIT|ROLLBACK)/.test(sql)) return { rows: [] }
     if (sql.includes('tb_cow_tracking_targets') && !db.tableReady) throw Object.assign(new Error('relation does not exist'), { code: '42P01' })
     if (sql.includes('FROM tb_farms')) return { rows: p[0] === FARM ? [{ id_farms: FARM }] : [] }
+    if (sql.includes('FROM tb_devices')) {
+        const d = db.devices.find(x => x.id_farms === p[0])
+        return { rows: d ? [d] : [] }
+    }
     if (sql.includes('INSERT INTO tb_cows')) {
         let cow = db.cows.find(c => c.id_farms === p[0] && c.tag_id === p[1])
         if (!cow) db.cows.push(cow = { id_cows: `cow-${db.cows.length + 1}`, id_farms: p[0], tag_id: p[1], name_cows: p[2] })
@@ -187,6 +191,27 @@ const server = app.listen(0, async () => {
         r = await call('POST', `/${FARM}/cow-target`, pick({ captured_at: new Date(seen.getTime() - 15e3).toISOString() }))
         assert.strictEqual(r.status, 409)
         await call('POST', `/${FARM}/cow-target/stop`)
+
+        // สถานะรอบถ่ายภาพ + โหมดเก็บทุกภาพจาก tb_devices (ใช้บนหน้า farm_detail)
+        r = await call('GET', `/${FARM}/cow-target`)
+        assert.strictEqual(r.body.interval_sec, null)
+        assert.strictEqual(r.body.device_id, null)
+        assert.strictEqual(r.body.collect, null)
+
+        const futureUntil = new Date(Date.now() + 90 * 60e3).toISOString()
+        db.devices = [{ id_devices: 'dev-1', id_farms: FARM, serial_no: 'ESP32-S3-01', camera_interval_sec: 15, collect_started_at: new Date().toISOString(), collect_until: futureUntil }]
+        r = await call('GET', `/${FARM}/cow-target`)
+        assert.strictEqual(r.body.interval_sec, 15)
+        assert.strictEqual(r.body.device_id, 'dev-1')
+        assert.strictEqual(r.body.collect.active, true)
+        assert.strictEqual(r.body.collect.serial_no, 'ESP32-S3-01')
+        assert.ok(r.body.collect.remaining_min > 0)
+
+        db.devices = [{ id_devices: 'dev-1', id_farms: FARM, serial_no: 'ESP32-S3-01', camera_interval_sec: 60, collect_started_at: null, collect_until: new Date(Date.now() - 60e3).toISOString() }]
+        r = await call('GET', `/${FARM}/cow-target`)
+        assert.strictEqual(r.body.interval_sec, 60)
+        assert.strictEqual(r.body.collect.active, false)
+        assert.strictEqual(r.body.collect.remaining_min, 0)
 
         console.log('cow_target_test: all passed')
     } catch (e) {

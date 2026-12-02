@@ -34,14 +34,18 @@
 
       <div v-else class="relative w-fit max-w-full mx-auto">
         <img :src="latest.image_url" alt="ภาพล่าสุดจากกล้อง" class="block max-w-full max-h-[440px] w-auto h-auto rounded-lg" />
-        <div v-for="(b, i) in boxes" :key="i" class="absolute rounded-sm pointer-events-none"
-          :style="{ ...boxStyle(b), border: `${b.isTarget ? 4 : 2}px solid ${b.isTarget ? '#facc15' : color(b.cls)}`, opacity: target && !b.isTarget ? 0.7 : 1 }">
-          <span class="absolute -top-[17px] left-[-2px] px-1 rounded-t text-[10px] font-bold whitespace-nowrap"
+        <button v-for="(b, i) in boxes" :key="i" type="button"
+          class="absolute rounded-sm cursor-pointer transition-all hover:bg-[#facc15]/20 focus:outline-none focus:ring-2 focus:ring-[#facc15]"
+          :style="{ ...boxStyle(b), border: `${b.isTarget ? 4 : 2}px solid ${b.isTarget ? '#facc15' : color(b.cls)}`, opacity: target && !b.isTarget ? 0.75 : 1 }"
+          :title="`คลิกเพื่อเลือกติดตามวัว${b.id ? ' #' + b.id : ''} (${POSE_TH[poseKey(b.cls)] || b.cls})`"
+          :aria-label="`เลือกติดตามวัว${b.id ? ' #' + b.id : ' ตัวที่ ' + (i + 1)} (${POSE_TH[poseKey(b.cls)] || b.cls})`"
+          @click="onPickBox(i)">
+          <span class="absolute -top-[17px] left-[-2px] px-1 rounded-t text-[10px] font-bold whitespace-nowrap pointer-events-none"
             :style="{ background: b.isTarget ? '#facc15' : color(b.cls), color: b.isTarget ? '#142820' : '#fff' }">
             {{ b.isTarget ? `🎯 ${targetLabel} ` : '' }}{{ b.id ? `${b.isTarget ? '(' : ''}#${b.id}${b.isTarget ? ')' : ''} ` : '' }}{{ POSE_TH[poseKey(b.cls)] || b.cls }}
           </span>
-        </div>
-        <div v-if="targetNote" class="absolute top-2 left-2 px-2.5 py-1 rounded-lg text-[11px] font-bold" :class="targetNote.cls">{{ targetNote.text }}</div>
+        </button>
+        <div v-if="targetNote" class="absolute top-2 left-2 px-2.5 py-1 rounded-lg text-[11px] font-bold pointer-events-none" :class="targetNote.cls">{{ targetNote.text }}</div>
       </div>
     </div>
 
@@ -54,7 +58,7 @@
         </span>
       </div>
       <span v-else class="text-white/60">—</span>
-      <span class="text-white/60">#เลข = เลขวัวที่ระบบตั้ง (คงที่ข้ามภาพ) · อัปเดตเองทุก {{ intervalLabel }}</span>
+      <span class="text-white/60">คลิกที่กรอบวัวเพื่อเลือกติดตาม · อัปเดตเองทุก {{ intervalLabel }}</span>
     </div>
   </div>
 </template>
@@ -70,7 +74,7 @@ const props = defineProps({
   camera: { type: Object, default: null },
   intervalSec: { type: Number, default: null }
 })
-const emit = defineEmits(['add-camera'])
+const emit = defineEmits(['add-camera', 'pick-cow', 'status'])
 
 // อ่าน API base ตอน setup เท่านั้น
 const Admin = `${getNodeApiBase()}/Admin`
@@ -112,12 +116,23 @@ const fresh = computed(() => {
   return { dot: min <= 5 ? 'bg-emerald-400 animate-pulse' : min <= 30 ? 'bg-amber-400' : 'bg-rose-500', text }
 })
 
+const onPickBox = (boxIndex) => {
+  if (!latest.value) return
+  emit('pick-cow', { boxIndex, latest: latest.value, target: data.value?.target || null })
+}
+
 const load = async () => {
   loading.value = true
   try {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
     const res = await axios.get(`${Admin}/farms/${props.farmId}/cow-target`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
     data.value = res.data || null
+    emit('status', {
+      interval_sec: data.value?.interval_sec ?? null,
+      device_id: data.value?.device_id ?? null,
+      collect: data.value?.collect ?? null,
+      target: data.value?.target ?? null
+    })
   } catch (e) {
     console.warn('[CameraLatestView] load failed:', e?.message)
   } finally {
