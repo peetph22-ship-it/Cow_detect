@@ -44,18 +44,50 @@
             @click="selectTab(t.key)">{{ t.label }}</button>
         </div>
 
-        <!-- ภาพย้อนหลัง: เลือกวันและชั่วโมง -->
-        <div v-if="tab === 'past'" class="space-y-2">
-          <input v-model="pastDate" type="date" :max="todayBkk" aria-label="วันที่ของภาพย้อนหลัง"
-            class="h-9 px-3 rounded-xl bg-[#f0f4f2] text-sm font-bold text-[#24433a] border-0 outline-none" />
-          <p v-if="pastLoading" class="text-xs text-[#718078]">กำลังโหลดภาพ...</p>
-          <p v-else-if="!pastImages.length" class="text-xs text-[#718078]">ไม่มีภาพตัวอย่างในวันนี้ (ระบบเก็บภาพชั่วโมงละ 1 ภาพ)</p>
-          <div v-else class="flex flex-wrap gap-1.5">
-            <button v-for="img in pastImages" :key="img.source" type="button"
-              class="px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer"
-              :class="pastSource === img.source ? 'bg-[#24433a] text-white border-[#24433a]' : 'bg-white text-[#4e6057] border-[#e5ece9]'"
-              @click="pastSource = img.source">{{ img.hour_label }}</button>
+        <!-- ภาพย้อนหลัง: เลือกวันและชั่วโมง (รายชั่วโมง หรือละเอียดจากโหมดเก็บทุกภาพ) -->
+        <div v-if="tab === 'past'" class="space-y-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <input v-model="pastDate" type="date" :max="todayBkk" aria-label="วันที่ของภาพย้อนหลัง"
+              class="h-9 px-3 rounded-xl bg-[#f0f4f2] text-sm font-bold text-[#24433a] border-0 outline-none" />
+            <div class="flex items-center gap-1 bg-[#f0f4f2] p-1 rounded-xl">
+              <button v-for="m in [{ key: 'hourly', label: 'รายชั่วโมง' }, { key: 'collect', label: 'ละเอียด (โหมดเก็บทุกภาพ)' }]" :key="m.key" type="button"
+                class="px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"
+                :class="pastMode === m.key ? 'bg-white text-[#24433a] shadow-xs' : 'text-[#4e6057] hover:text-[#24433a]'"
+                @click="selectPastMode(m.key)">{{ m.label }}</button>
+            </div>
           </div>
+
+          <template v-if="pastMode === 'hourly'">
+            <p v-if="pastLoading" class="text-xs text-[#718078]">กำลังโหลดภาพ...</p>
+            <p v-else-if="!pastImages.length" class="text-xs text-[#718078]">ไม่มีภาพตัวอย่างรายชั่วโมงในวันนี้ · ลองสลับเป็นโหมด "ละเอียด (โหมดเก็บทุกภาพ)"</p>
+            <div v-else class="flex flex-wrap gap-1.5">
+              <button v-for="img in pastImages" :key="img.source" type="button"
+                class="px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer"
+                :class="pastSource === img.source ? 'bg-[#24433a] text-white border-[#24433a]' : 'bg-white text-[#4e6057] border-[#e5ece9]'"
+                @click="pastSource = img.source">{{ img.hour_label }}</button>
+            </div>
+          </template>
+
+          <template v-else>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="text-xs font-bold text-[#4e6057]">ชั่วโมง:</label>
+              <select v-model="collectHour" aria-label="เลือกชั่วโมงภาพละเอียด"
+                class="h-8 px-2.5 rounded-lg bg-[#f0f4f2] text-xs font-bold text-[#24433a] border-0 outline-none"
+                @change="loadCollectFrames">
+                <option v-for="h in HOURS" :key="h" :value="h">{{ h }}:00 – {{ h }}:59 น.</option>
+              </select>
+              <span v-if="collectFrames.length" class="text-[11px] text-[#718078]">พบ {{ collectFrames.length }} ภาพในชั่วโมงนี้</span>
+            </div>
+            <p v-if="collectLoading" class="text-xs text-[#718078]">กำลังโหลดรายการเวลาในชั่วโมง {{ collectHour }}:00 น....</p>
+            <p v-else-if="!collectFrames.length" class="text-xs text-[#718078]">ไม่มีภาพละเอียดในชั่วโมงนี้ (ต้องเปิดโหมดเก็บทุกภาพในช่วงเวลานั้น)</p>
+            <div v-else class="flex flex-wrap gap-1 max-h-28 overflow-y-auto p-1.5 rounded-xl bg-[#f8faf9] border border-[#e5ece9]">
+              <button v-for="f in collectFrames" :key="f.source" type="button"
+                class="px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border cursor-pointer"
+                :class="collectSource === f.source ? 'bg-[#24433a] text-white border-[#24433a]' : 'bg-white text-[#4e6057] border-[#e5ece9] hover:border-[#24433a]/40'"
+                @click="loadCollectFrame(f.source)">{{ f.time_label }}</button>
+            </div>
+            <p v-if="collectFrameLoading" class="text-xs text-[#718078]">กำลังโหลดภาพและกรอบตรวจจับ...</p>
+          </template>
         </div>
 
         <!-- ภาพ + กรอบที่คลิกได้ -->
@@ -81,7 +113,10 @@
         <div v-else-if="tab === 'latest'" class="py-10 text-center text-xs text-[#718078] bg-[#f8faf9] rounded-2xl">
           ยังไม่มีภาพล่าสุดจากกล้อง (ภาพจะขึ้นหลังกล้องส่งภาพเข้ามา) ลองเลือกจากภาพย้อนหลัง
         </div>
-        <p v-if="image && !image.boxes.length" class="text-xs text-amber-700">ภาพนี้ไม่พบวัว ลองเลือกภาพอื่น</p>
+        <p v-if="image && image.status && image.status !== 'ok'" class="text-xs font-bold text-amber-700">
+          ภาพเวลานี้ยังไม่มีผลตรวจจับ (สถานะ {{ image.status }}) ลองเลือกเวลาข้างเคียง
+        </p>
+        <p v-else-if="image && !image.boxes.length" class="text-xs text-amber-700">ภาพนี้ไม่พบวัว ลองเลือกภาพอื่น</p>
 
         <!-- หมายเลขหูและชื่อ -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -144,10 +179,19 @@ const status = ref(null)
 const busy = ref(false)
 const dialog = ref(false)
 const tab = ref('latest')
+const pastMode = ref('hourly')
 const pastDate = ref(todayBkk.value)
 const pastImages = ref([])
 const pastSource = ref('')
 const pastLoading = ref(false)
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+const nowBkkHour = () => new Date(Date.now() + BKK_MS).toISOString().slice(11, 13)
+const collectHour = ref(nowBkkHour())
+const collectFrames = ref([])
+const collectSource = ref('')
+const collectFrame = ref(null)
+const collectLoading = ref(false)
+const collectFrameLoading = ref(false)
 const selected = ref(null)
 const tagId = ref('')
 const cowName = ref('')
@@ -155,9 +199,11 @@ const message = ref('')
 const messageOk = ref(false)
 
 const target = computed(() => status.value?.target || null)
-const image = computed(() => (tab.value === 'latest'
-  ? status.value?.latest || null
-  : pastImages.value.find(i => i.source === pastSource.value) || null))
+const image = computed(() => {
+  if (tab.value === 'latest') return status.value?.latest || null
+  if (pastMode.value === 'collect') return collectFrame.value || null
+  return pastImages.value.find(i => i.source === pastSource.value) || null
+})
 
 const statusTone = computed(() => {
   if (!target.value) return { box: 'bg-[#f8faf9] border-[#e5ece9]', icon: 'mdi-cow', icon_class: 'text-[#a6b5aa]' }
@@ -223,11 +269,57 @@ const loadPast = async () => {
   }
 }
 
+const loadCollectFrames = async () => {
+  collectLoading.value = true
+  collectFrames.value = []
+  collectSource.value = ''
+  collectFrame.value = null
+  selected.value = null
+  try {
+    const res = await axios.get(`${Admin}/farms/${props.farmId}/cow-target/collect-frames`, {
+      params: { date: pastDate.value, hour: collectHour.value },
+      headers: headers()
+    })
+    collectFrames.value = res.data?.frames || []
+  } catch (err) {
+    collectFrames.value = []
+  } finally {
+    collectLoading.value = false
+  }
+}
+
+const loadCollectFrame = async (source) => {
+  collectSource.value = source
+  collectFrameLoading.value = true
+  selected.value = null
+  try {
+    const res = await axios.get(`${Admin}/farms/${props.farmId}/cow-target/frame`, {
+      params: { source },
+      headers: headers()
+    })
+    collectFrame.value = res.data?.frame || null
+  } catch (err) {
+    collectFrame.value = null
+  } finally {
+    collectFrameLoading.value = false
+  }
+}
+
+const selectPastMode = (mode) => {
+  pastMode.value = mode
+  selected.value = null
+  if (mode === 'collect') loadCollectFrames()
+  else if (!pastImages.value.length) loadPast()
+}
+
 const selectTab = (t) => {
   todayBkk.value = nowBkkDate()
   tab.value = t
   selected.value = null
-  if (t === 'past') loadPast()
+  if (t === 'past') {
+    if (pastMode.value === 'collect') loadCollectFrames()
+    else loadPast()
+  }
 }
 
 const openDialog = async () => {
@@ -256,6 +348,21 @@ const openFromLatest = async (boxIndex, latestSnapshot = null) => {
   dialog.value = true
 }
 
+// เปิดจากปุ่ม "ปักหมุดแก้ในชั่วโมงนี้" ใน CowDayImages: ตรงไปโหมดภาพละเอียดของวัน/ชั่วโมงนั้น พร้อมเติมเบอร์หูเดิม
+const openAtPastHour = async (dateStr, hourStr, cow = null) => {
+  todayBkk.value = nowBkkDate()
+  message.value = ''
+  selected.value = null
+  tab.value = 'past'
+  pastMode.value = 'collect'
+  pastDate.value = dateStr || todayBkk.value
+  collectHour.value = String(hourStr || nowBkkHour()).padStart(2, '0')
+  tagId.value = cow?.tag_id || target.value?.cow?.tag_id || ''
+  cowName.value = cow?.name || target.value?.cow?.name || ''
+  dialog.value = true
+  await loadCollectFrames()
+}
+
 const confirm = async () => {
   if (!image.value || selected.value == null) return
   busy.value = true
@@ -272,7 +379,7 @@ const confirm = async () => {
     messageOk.value = true
     message.value = `เริ่มติดตาม ${cowLabel(r.cow)} แล้ว · คำนวณย้อนหลัง ${r.processed} ภาพ` + (r.lostAt ? ` · หลุดการติดตามเมื่อ ${fmtDateTime(r.lostAt)}` : '')
     await loadStatus()
-    emit('changed', bkkDate(image.value.captured_at))
+    emit('changed', { day: bkkDate(image.value.captured_at), cowId: r.cow?.id || '' })
     setTimeout(() => { dialog.value = false }, 1200)
   } catch (err) {
     messageOk.value = false
@@ -289,7 +396,7 @@ const stop = async () => {
   try {
     await axios.post(`${Admin}/farms/${props.farmId}/cow-target/stop`, {}, { headers: headers() })
     await loadStatus()
-    emit('changed', null)
+    emit('changed', { day: null, cowId: '' })
   } finally {
     busy.value = false
   }
@@ -301,12 +408,17 @@ watch(() => props.externalStatus, (val) => {
   if (!val || dialog.value) return
   status.value = val
 })
-watch(pastDate, () => { selected.value = null; loadPast() })
+watch(pastDate, () => {
+  selected.value = null
+  if (tab.value !== 'past') return
+  if (pastMode.value === 'collect') loadCollectFrames()
+  else loadPast()
+})
 watch(pastSource, () => { selected.value = null })
 watch(() => props.farmId, () => { if (!props.externalStatus) loadStatus() })
 onMounted(() => {
   if (props.externalStatus) status.value = props.externalStatus
   else loadStatus()
 })
-defineExpose({ loadStatus, openFromLatest })
+defineExpose({ loadStatus, openFromLatest, openAtPastHour })
 </script>

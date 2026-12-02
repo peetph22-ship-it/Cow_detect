@@ -137,13 +137,17 @@ const countsFromMeta = (meta) => {
     return { lying: n(c.lying), standing: n(c.standing), feeding: n(c.feeding), drinking: n(c.drinking), total }
 }
 
+const SAMPLE_PATH_RE = /^[^/]+\/\d{4}-\d{2}-\d{2}\/\d{2}\.jpg$/
+const COLLECT_PATH_RE = /^collect\/[^/]+\/\d{4}-\d{2}-\d{2}\/\d{6}\.jpg$/
+
 /**
- * อ่านผลของโมเดลของภาพเดียวจาก <HH>.json ฝั่ง server (ใช้ตอนบันทึกผลนับเทียบ ไม่เชื่อค่าที่ client ส่งมา)
+ * อ่านผลของโมเดลของภาพเดียวจาก <HH>.json หรือ collect/.../<HHMMSS>.json ฝั่ง server
+ * (ใช้ตอนบันทึกผลนับเทียบและปักหมุดวัวเป้าหมาย ไม่เชื่อพิกัดที่ client ส่งมา)
  * คืน null ถ้าไม่มีไฟล์หรืออ่านไม่ได้
  */
 const readSampleResult = async (samplePath) => {
     const supabase = getClient()
-    if (!supabase || !/^[^/]+\/\d{4}-\d{2}-\d{2}\/\d{2}\.jpg$/.test(samplePath)) return null
+    if (!supabase || !(SAMPLE_PATH_RE.test(samplePath) || COLLECT_PATH_RE.test(samplePath))) return null
     try {
         const { data: blob, error } = await supabase.storage.from(BUCKET).download(samplePath.replace(/\.jpg$/, '.json'))
         if (error || !blob) return null
@@ -222,6 +226,52 @@ const listDaySamples = async (farmId, day) => {
         image_size: metas[i]?.image || null,
         boxes: Array.isArray(metas[i]?.boxes) ? metas[i].boxes : []
     })).filter(s => s.image_url && s.captured_at)
+}
+
+// รายชื่อเวลาภาพละเอียดในโหมดเก็บทุกภาพของ 1 ชั่วโมง (2-step lazy load: ไม่โหลด JSON/Signed URL ทั้งชั่วโมง เพื่อไม่ให้ Render 512 MB ช้า)
+const listCollectHourFiles = async (farmId, day, hour) => {
+    const supabase = getClient()
+    if (!supabase || !farmId || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^(?:[01]\d|2[0-3])$/.test(hour)) return []
+    const dir = `${COLLECT_PREFIX}/${farmId}/${day}`
+    const names = new Set()
+    const PAGE = 1000
+    // search ของ Supabase เป็น substring (%HH%) จึงต้องวนหน้าให้ครบแล้วกรองขึ้นต้นด้วยชั่วโมงที่ต้องการใน JS
+    for (let offset = 0; ; offset += PAGE) {
+        const { data, error } = await supabase.storage
+            .from(BUCKET)
+            .list(dir, { limit: PAGE, offset, search: hour, sortBy: { column: 'name', order: 'asc' } })
+        if (error || !data || !data.length) break
+        for (const f of data) {
+            if (f.name && /^\d{6}\.(jpg|json)$/.test(f.name) && f.name.startsWith(hour)) names.add(f.name)
+        }
+        if (data.length < PAGE) break
+    }
+    const jpgs = [...names].filter(n => n.endsWith('.jpg') && names.has(n.replace('.jpg', '.json'))).sort()
+    return jpgs.map(n => {
+        const t = n.slice(0, 6)
+        return {
+            source: `${dir}/${n}`,
+            time_label: `${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}`
+        }
+    })
+}
+
+// โหลด 1 ภาพละเอียดจากโหมดเก็บทุกภาพ (Signed URL + กรอบจาก .json คู่กัน) รองรับกรณี status เป็น busy/error
+const getCollectFrame = async (samplePath) => {
+    const supabase = getClient()
+    if (!supabase || !COLLECT_PATH_RE.test(samplePath)) return null
+    const meta = await readSampleResult(samplePath)
+    if (!meta || !meta.captured_at) return null
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(samplePath, 3600)
+    if (!data?.signedUrl) return null
+    return {
+        source: samplePath,
+        captured_at: meta.captured_at,
+        status: meta.status || 'ok',
+        image_url: data.signedUrl,
+        image_size: meta.image || null,
+        boxes: Array.isArray(meta.boxes) ? meta.boxes : []
+    }
 }
 
 /**
@@ -325,8 +375,8 @@ const listFarmSamples = async (farmId, { limit = 24, maxDays = 14 } = {}) => {
 }
 
 module.exports = {
-    BUCKET, COLLECT_PREFIX,
+    BUCKET, COLLECT_PREFIX, COLLECT_PATH_RE,
     maybeSaveSample, samplePath, buildSampleJson, listFarmSamples, readSampleResult, countsFromMeta,
-    saveLatest, readLatestResult, getLatestImage, listDaySamples,
+    saveLatest, readLatestResult, getLatestImage, listDaySamples, listCollectHourFiles, getCollectFrame,
     collectPath, buildCollectJson, saveCollectedImage, saveCollectedResult
 }

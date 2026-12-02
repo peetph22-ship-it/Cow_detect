@@ -44,7 +44,12 @@
             {{ badge(open).text }}<template v-if="open.target?.match_score != null"> · คะแนนจับคู่ {{ open.target.match_score.toFixed(2) }}</template>
             · กรอบสีขาว = วัวตัวอื่นที่โมเดลเห็น · #เลข = เลขวัวที่ระบบตั้ง (คงที่ข้ามภาพ ไม่ใช่เบอร์หู)
           </span>
-          <button type="button" class="px-3 py-1.5 rounded-lg font-bold bg-[#f0f4f2] hover:bg-[#e5ece9] cursor-pointer" @click="open = null">ปิด</button>
+          <div class="flex items-center gap-2">
+            <button type="button" class="px-3 py-1.5 rounded-lg font-bold bg-[#24433a] text-white hover:bg-[#1a332b] cursor-pointer" @click="repinHour">
+              ปักหมุดแก้ในชั่วโมงนี้
+            </button>
+            <button type="button" class="px-3 py-1.5 rounded-lg font-bold bg-[#f0f4f2] hover:bg-[#e5ece9] cursor-pointer" @click="open = null">ปิด</button>
+          </div>
         </div>
       </div>
     </v-dialog>
@@ -65,6 +70,7 @@ const props = defineProps({
   // เพิ่มค่าเมื่อปักหมุดวัวตัวเดิมซ้ำ เพื่อโหลดกรอบเหลืองใหม่แม้ cowId เท่าเดิม
   refreshKey: { type: Number, default: 0 }
 })
+const emit = defineEmits(['repin'])
 
 const Admin = `${getNodeApiBase()}/Admin`
 const BEHAVIOR_TH = { lying: 'นอน', standing: 'ยืน', feeding: 'กิน', drinking: 'ดื่มน้ำ', not_visible: 'ไม่เห็นในภาพ' }
@@ -84,6 +90,12 @@ const badge = (img) => {
   return { text: BEHAVIOR_TH[img.target.behavior] || img.target.behavior, color: COLOR[img.target.behavior] || '#24433a' }
 }
 const clock = (iso) => new Date(new Date(iso).getTime() + 7 * 3600e3).toISOString().slice(11, 19)
+const repinHour = () => {
+  if (!open.value) return
+  const hour = String(open.value.hour_label || '').slice(0, 2)
+  open.value = null
+  emit('repin', { date: props.date, hour, cow: props.cow })
+}
 
 const load = async () => {
   loading.value = true
@@ -91,7 +103,7 @@ const load = async () => {
   try {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
     const res = await axios.get(`${Admin}/farms/${props.farmId}/cow-behavior/images`, {
-      params: { date: props.date },
+      params: { date: props.date, cowId: props.cowId || undefined },
       headers: token ? { Authorization: `Bearer ${token}` } : {}
     })
     images.value = res.data?.images || []

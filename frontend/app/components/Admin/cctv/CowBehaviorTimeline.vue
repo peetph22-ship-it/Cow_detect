@@ -18,7 +18,14 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5 self-start lg:self-auto">
+      <div class="flex flex-wrap items-center gap-1.5 self-start lg:self-auto">
+        <select v-if="(data?.cows?.length || 0) > 1" :value="selectedCowId || data?.cow?.id || ''" aria-label="เลือกดูวัว"
+          class="h-9 px-3 rounded-xl bg-[#f0f4f2] text-xs font-bold text-[#24433a] border-0 outline-none focus:ring-2 focus:ring-[#24433a]/20 cursor-pointer mr-1"
+          @change="onSelectCow">
+          <option v-for="c in data.cows" :key="c.id" :value="c.id">
+            วัว #{{ c.tag_id }}<template v-if="c.name"> ({{ c.name }})</template>
+          </option>
+        </select>
         <span v-if="date === today" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 text-[11px] font-bold mr-1">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
           อัปเดตสดทุก {{ refreshLabel }}
@@ -213,11 +220,14 @@
       </details>
 
       <!-- ภาพยืนยันรายชั่วโมง + กรอบวัวเป้าหมาย -->
-      <CowDayImages :farm-id="farmId" :date="date" :cow-id="data.cow?.id || ''" :cow="data.cow" :refresh-key="targetRefreshKey" />
+      <CowDayImages :farm-id="farmId" :date="date" :cow-id="data.cow?.id || ''" :cow="data.cow" :refresh-key="targetRefreshKey" @repin="onRepinFromDayImage" />
 
       <!-- หมายเหตุ -->
       <div class="text-[11px] text-[#718078] leading-relaxed bg-[#f8faf9] rounded-2xl px-4 py-3 space-y-1">
-        <p>มีภาพของวัวตัวนี้ {{ fmtDur(data.summary.covered_min) }} จาก {{ fmtDur(data.summary.window_min) }}</p>
+        <p>
+          มีภาพของวัวตัวนี้ {{ fmtDur(data.summary.covered_min) }} จาก {{ fmtDur(data.summary.window_min) }}
+          <template v-if="data.repin_count > 0"> · ปักหมุดเริ่มต้นในวันนี้ {{ data.repin_count }} ครั้ง</template>
+        </p>
         <p>{{ data.note_th }}</p>
         <p v-if="data.movement_note_th">{{ data.movement_note_th }}</p>
       </div>
@@ -277,9 +287,15 @@ const CROSSHAIR = { show: true, width: 1, position: 'front', stroke: { color: '#
 const MOBILE = [{ breakpoint: 640, options: { xaxis: { tickAmount: 4 }, yaxis: { labels: { minWidth: 88, maxWidth: 88 } } } }]
 
 const date = ref(today.value)
+const selectedCowId = ref('')
 const data = ref(null)
 const isLoading = ref(false)
 const error = ref('')
+
+const onSelectCow = (e) => {
+  selectedCowId.value = e.target.value || ''
+  fetchData()
+}
 
 const bouts = computed(() => data.value?.bouts || [])
 const windowMs = computed(() => data.value ? [bkk(data.value.window.from), bkk(data.value.window.to)] : [0, 0])
@@ -305,7 +321,7 @@ const fetchData = async ({ silent = false } = {}) => {
   try {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
     const res = await axios.get(`${Admin}/farms/${props.farmId}/cow-behavior`, {
-      params: { date: date.value },
+      params: { date: date.value, cowId: selectedCowId.value || undefined },
       headers: token ? { Authorization: `Bearer ${token}` } : {}
     })
     data.value = res.data?.cow_behavior || null
@@ -329,7 +345,7 @@ const exportCsv = async (kind) => {
   try {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
     const res = await axios.get(`${Admin}/farms/${props.farmId}/cow-behavior/export`, {
-      params: { date: date.value, kind },
+      params: { date: date.value, kind, cowId: selectedCowId.value || undefined },
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       responseType: 'blob'
     })
@@ -382,7 +398,7 @@ const onVisible = () => {
 
 watch(date, () => { fetchData(); startLiveTimer() })
 watch(effectiveIntervalSec, startLiveTimer)
-watch(() => props.farmId, () => { fetchData(); startLiveTimer() })
+watch(() => props.farmId, () => { selectedCowId.value = ''; fetchData(); startLiveTimer() })
 onMounted(() => {
   fetchData()
   startLiveTimer()
@@ -394,13 +410,17 @@ onUnmounted(() => {
 })
 
 // เลือกวัวใหม่แล้ว: ไปที่วันของภาพที่เลือก (คำนวณย้อนหลังเริ่มจากวันนั้น) และแจ้งจอภาพด้านบนให้อัปเดตกรอบทันที
-const onTargetChanged = (day) => {
+const onTargetChanged = (payload) => {
+  const day = typeof payload === 'string' ? payload : payload?.day || null
+  const cowId = payload && typeof payload === 'object' ? (payload.cowId || '') : ''
+  selectedCowId.value = cowId
   syncToday()
   targetRefreshKey.value++
   emit('target-changed', day)
   if (day && day !== date.value && day <= today.value) date.value = day
   else fetchData()
 }
+const onRepinFromDayImage = ({ date: d, hour, cow }) => pickerRef.value?.openAtPastHour(d, hour, cow)
 
 const openFromLatest = (boxIndex, latestSnapshot = null) => pickerRef.value?.openFromLatest(boxIndex, latestSnapshot)
 defineExpose({ openFromLatest, refresh: () => fetchData({ silent: true }) })

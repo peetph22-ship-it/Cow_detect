@@ -34,7 +34,11 @@ require.cache[dbPath] = {
         query: async (sql, p = []) => {
             queries.push(sql)
             if (sql.includes('FROM tb_farms')) return { rows: [FARM, EMPTY_FARM].includes(p[0]) ? [{ id_farms: p[0], hf_profile: null }] : [] }
+            if (sql.includes('COUNT(*)::int AS repin_count')) return { rows: [{ repin_count: p[0] === FARM ? 2 : 0 }] }
             if (sql.includes('FROM tb_cow_tracking_targets')) return { rows: [] }   // ยังไม่ได้เลือกวัว: ใช้ตัวที่มีข้อมูลล่าสุด
+            if (sql.includes('FROM tb_cows WHERE id_farms = $1')) {
+                return { rows: p[0] === FARM ? [{ id_cows: COW, tag_id: 'TH-012', name_cows: 'มะลิ' }, { id_cows: OTHER_COW, tag_id: 'TH-015', name_cows: 'ดาว' }] : [] }
+            }
             if (sql.includes('FROM tb_cows WHERE id_cows')) return { rows: p[0] === COW && p[1] === FARM ? [{ id_cows: COW, tag_id: 'TH-012', name_cows: 'มะลิ' }] : [] }
             if (sql.includes('FROM tb_cow_behavior_observations o')) return { rows: p[0] === FARM ? [{ id_cows: COW, tag_id: 'TH-012', name_cows: 'มะลิ' }] : [] }
             if (sql.includes('observed_at = ANY')) {
@@ -91,6 +95,8 @@ const server = app.listen(0, async () => {
         assert.strictEqual(status, 200)
         const d = body.cow_behavior
         assert.deepStrictEqual(d.cow, { id: COW, tag_id: 'TH-012', name: 'มะลิ' })
+        assert.strictEqual(d.cows.length, 2)
+        assert.strictEqual(d.repin_count, 2)
         assert.strictEqual(d.interval_sec, 60)
         assert.strictEqual(d.thi.length, 288)
         assert.deepStrictEqual(d.thresholds, { mild: 74, moderate: 76, severe: 82 })
@@ -116,6 +122,7 @@ const server = app.listen(0, async () => {
 
         const empty = (await get(`/${EMPTY_FARM}/cow-behavior?date=2026-11-15`)).body.cow_behavior
         assert.strictEqual(empty.cow, null); assert.deepStrictEqual(empty.bouts, []); assert.strictEqual(empty.thi.length, 288)
+        assert.deepStrictEqual(empty.cows, []); assert.strictEqual(empty.repin_count, 0)
 
         const noImages = (await get(`/${FARM}/cow-behavior?date=2026-10-01`)).body.cow_behavior
         assert.strictEqual(noImages.cow.id, COW); assert.strictEqual(noImages.summary, null); assert.ok(/ไม่มีภาพของวัวตัวนี้ในวันที่เลือก/.test(noImages.note_th))
@@ -157,6 +164,7 @@ const server = app.listen(0, async () => {
         assert.ok(snap.disp.includes('cow_TH-012_2026-11-15_snapshots.csv'))
         assert.deepStrictEqual([...snap.buf.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'BOM so Excel reads Thai')
         assert.ok(snap.text.startsWith('# farm='))
+        assert.ok(snap.text.split('\n')[0].includes(',repin_count=2'), 'meta line includes repin_count')
         const lines = snap.text.trim().split('\n').filter(l => !l.startsWith('# position') && !l.startsWith('# moved_body'))
         assert.ok(snap.text.includes('# position: zone'), 'explains the position columns')
         assert.strictEqual(lines[1], 'cow_tag,cow_name,system_cow_id,observed_at_th,behavior,match_score,zone,center_x_pct,center_y_pct,width_pct,height_pct,moved_body,movement,box_x1,box_y1,box_x2,box_y2,thi_5min,temperature_c,humidity_pct')

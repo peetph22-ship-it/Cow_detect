@@ -90,11 +90,19 @@ const stub = (rel, exports) => {
     require.cache[f] = { id: f, filename: f, loaded: true, exports }
 }
 stub('../app/config/db', { query, pool: { on() {}, connect: async () => ({ query, release() {} }) } })
+const collectPath10 = `collect/${FARM}/2026-11-15/011000.jpg`
+const collectMeta10 = () => ({ captured_at: at(10).toISOString(), status: 'ok', boxes: [NEIGHBOUR, lie(0.49)] })
 stub('../app/services/cameraSamples', {
     getLatestImage: async () => ({ source: 'latest', ...latestMeta(), image_url: 'https://img/latest.jpg' }),
     listDaySamples: async () => [],
+    listCollectHourFiles: async (farmId, day, hour) => (
+        farmId === FARM && day === '2026-11-15' && hour === '08'
+            ? [{ source: collectPath10, time_label: '08:10:00' }]
+            : []
+    ),
+    getCollectFrame: async (p) => (p === collectPath10 ? { source: p, ...collectMeta10(), image_url: 'https://img/collect10.jpg' } : null),
     readLatestResult: async () => latestMeta(),
-    readSampleResult: async (p) => (p === `${FARM}/2026-11-15/08.jpg` ? latestMeta() : null)
+    readSampleResult: async (p) => (p === `${FARM}/2026-11-15/08.jpg` ? latestMeta() : p === collectPath10 ? collectMeta10() : null)
 })
 
 const express = require('express')
@@ -212,6 +220,33 @@ const server = app.listen(0, async () => {
         assert.strictEqual(r.body.interval_sec, 60)
         assert.strictEqual(r.body.collect.active, false)
         assert.strictEqual(r.body.collect.remaining_min, 0)
+
+        // V2: 2-step lazy load ภาพละเอียด collect/ + ปักหมุดซ้ำกลางวันโดยไม่ลบข้อมูลช่วงเช้าก่อน seedAt
+        assert.strictEqual((await call('GET', `/${FARM}/cow-target/collect-frames?date=bad&hour=08`)).status, 400)
+        assert.strictEqual((await call('GET', `/${FARM}/cow-target/collect-frames?date=2026-11-15&hour=25`)).status, 400)
+        r = await call('GET', `/${FARM}/cow-target/collect-frames?date=2026-11-15&hour=08`)
+        assert.strictEqual(r.status, 200)
+        assert.deepStrictEqual(r.body.frames, [{ source: collectPath10, time_label: '08:10:00' }])
+
+        assert.strictEqual((await call('GET', `/${FARM}/cow-target/frame?source=collect/${OTHER_FARM}/2026-11-15/011000.jpg`)).status, 400, 'reject cross-farm collect frame')
+        assert.strictEqual((await call('GET', `/${FARM}/cow-target/frame?source=collect/${FARM}/2026-11-15/019999.jpg`)).status, 404, 'missing collect frame')
+        r = await call('GET', `/${FARM}/cow-target/frame?source=${encodeURIComponent(collectPath10)}`)
+        assert.strictEqual(r.status, 200)
+        assert.strictEqual(r.body.frame.image_url, 'https://img/collect10.jpg')
+        assert.strictEqual(r.body.frame.status, 'ok')
+
+        // เริ่มติดตามจาก at(0) ให้มีครบ 31 ภาพ (m=0..30) แล้วปักหมุดวัวตัวเดิมซ้ำจากภาพ collect ที่ at(10)
+        db.telemetry = db.telemetry.filter(t => t.id < 400)
+        db.obs = []
+        r = await call('POST', `/${FARM}/cow-target`, pick())
+        assert.strictEqual(r.status, 200); assert.strictEqual(db.obs.length, 31)
+        const beforeCount = db.obs.filter(o => new Date(o.observed_at) < at(10)).length
+        assert.strictEqual(beforeCount, 10)
+        r = await call('POST', `/${FARM}/cow-target`, pick({ source: collectPath10, captured_at: at(10).toISOString() }))
+        assert.strictEqual(r.status, 200, JSON.stringify(r.body))
+        assert.strictEqual(r.body.images, 21, 'recalculates only from seedAt (m=10..30)')
+        assert.strictEqual(db.obs.filter(o => new Date(o.observed_at) < at(10)).length, 10, 'preserves morning observations before repin')
+        assert.strictEqual(db.obs.length, 31, 'total observations intact without duplicates')
 
         console.log('cow_target_test: all passed')
     } catch (e) {

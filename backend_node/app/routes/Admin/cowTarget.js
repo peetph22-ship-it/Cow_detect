@@ -12,12 +12,17 @@ const express = require('express')
 const router = express.Router({ mergeParams: true })
 const db = require('../../config/db')
 const { verifyToken, requireRole } = require('../../middleware/authMiddleware')
-const { getLatestImage, listDaySamples, readLatestResult, readSampleResult } = require('../../services/cameraSamples')
+const { getLatestImage, listDaySamples, listCollectHourFiles, getCollectFrame, readLatestResult, readSampleResult } = require('../../services/cameraSamples')
 const { selectTarget, stopTarget, getLatestTarget } = require('../../services/cowTargetTracker')
 const { collectState } = require('../../services/collectMode')
 
 const adminOnly = [verifyToken, requireRole('admin')]
 const isUUID = (str) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(str || '').trim())
+const isCollectSource = (source, farmId) => (
+    typeof source === 'string' &&
+    source.startsWith(`collect/${farmId}/`) &&
+    /^collect\/[^/]+\/\d{4}-\d{2}-\d{2}\/\d{6}\.jpg$/.test(source)
+)
 
 // รอบถ่ายภาพและโหมดเก็บภาพทุกภาพของกล่องหลักที่ผูกกับฟาร์มนี้ (ไม่ทำให้ route ล่มถ้าไม่มีกล่องหรือยังไม่รัน migration)
 const getFarmCaptureStatus = async (farmId) => {
@@ -103,6 +108,37 @@ router.get('/images', adminOnly, farmGuard, async (req, res) => {
     }
 })
 
+// รายชื่อเวลาภาพละเอียดในโหมดเก็บทุกภาพ (2-step lazy load: ยังไม่ดึงภาพ/JSON)
+router.get('/collect-frames', adminOnly, farmGuard, async (req, res) => {
+    const date = String(req.query?.date || '')
+    const hour = String(req.query?.hour || '').padStart(2, '0')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ success: false, message: 'วันที่ต้องอยู่ในรูปแบบ YYYY-MM-DD' })
+    if (!/^(?:[01]\d|2[0-3])$/.test(hour)) return res.status(400).json({ success: false, message: 'ชั่วโมงต้องอยู่ระหว่าง 00–23' })
+    try {
+        const frames = await listCollectHourFiles(req.params.farmId, date, hour)
+        return res.json({ success: true, date, hour, frames })
+    } catch (err) {
+        console.error('[Cow Target] collect-frames error:', err.message)
+        return res.status(500).json({ success: false, message: 'ดึงรายการภาพละเอียดไม่สำเร็จ' })
+    }
+})
+
+// โหลด 1 ภาพละเอียดจากโหมดเก็บทุกภาพ + กรอบจาก .json คู่กัน (เฉพาะของฟาร์มนี้เท่านั้น)
+router.get('/frame', adminOnly, farmGuard, async (req, res) => {
+    const source = String(req.query?.source || '')
+    if (!isCollectSource(source, req.params.farmId)) {
+        return res.status(400).json({ success: false, message: 'เส้นทางภาพละเอียดไม่ถูกต้องหรือไม่ได้อยู่ในฟาร์มนี้' })
+    }
+    try {
+        const frame = await getCollectFrame(source)
+        if (!frame) return res.status(404).json({ success: false, message: 'ไม่พบภาพหรือผลตรวจจับของเวลานี้' })
+        return res.json({ success: true, frame })
+    } catch (err) {
+        console.error('[Cow Target] frame error:', err.message)
+        return res.status(500).json({ success: false, message: 'โหลดภาพละเอียดไม่สำเร็จ' })
+    }
+})
+
 // ผลของโมเดลของภาพเดียวจาก telemetry (กรอบเรียงลำดับเดียวกับ latest.json ของภาพนั้น)
 // รับเฉพาะภาพของฟาร์มนี้ไม่เกิน 1 ชม. ที่แล้ว
 const readFrameResult = async (farmId, capturedAt) => {
@@ -131,9 +167,10 @@ router.post('/', adminOnly, farmGuard, async (req, res) => {
     if (name.length > 100) return res.status(400).json({ success: false, message: 'ชื่อวัวยาวเกิน 100 ตัวอักษร' })
     if (!Number.isInteger(boxIndex) || boxIndex < 0) return res.status(400).json({ success: false, message: 'กรุณาคลิกเลือกวัวในภาพ' })
 
-    // ภาพย้อนหลังต้องเป็นของฟาร์มนี้เท่านั้น
+    // ภาพย้อนหลังต้องเป็นของฟาร์มนี้เท่านั้น (รองรับทั้งภาพรายชั่วโมงและภาพละเอียดจากโหมดเก็บทุกภาพ)
     const isSample = typeof source === 'string' && source.startsWith(`${farmId}/`) && /^[^/]+\/\d{4}-\d{2}-\d{2}\/\d{2}\.jpg$/.test(source)
-    if (source !== 'latest' && !isSample) return res.status(400).json({ success: false, message: 'ภาพที่เลือกไม่ถูกต้อง' })
+    const isCollect = isCollectSource(source, farmId)
+    if (source !== 'latest' && !isSample && !isCollect) return res.status(400).json({ success: false, message: 'ภาพที่เลือกไม่ถูกต้อง' })
 
     try {
         let meta = source === 'latest' ? await readLatestResult(farmId) : await readSampleResult(source)

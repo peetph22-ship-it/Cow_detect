@@ -55,6 +55,34 @@ const findCow = async (farmId, cowId) => {
     return rows[0] || null
 }
 
+// รายชื่อวัวทั้งหมดของฟาร์มที่เคยบันทึกไว้ (ไว้สลับดูกราฟ/ส่งออก CSV แยกตามตัว)
+const listFarmCows = async (farmId) => {
+    try {
+        const { rows } = await db.query(
+            `SELECT id_cows, tag_id, name_cows FROM tb_cows WHERE id_farms = $1 AND deleted_at IS NULL ORDER BY tag_id`,
+            [farmId]
+        )
+        return rows.map(r => ({ id: r.id_cows, tag_id: r.tag_id, name: r.name_cows }))
+    } catch (err) {
+        if (err.code === '42P01') return []
+        throw err
+    }
+}
+
+// จำนวนครั้งที่ปักหมุดเริ่มต้น/แก้กลางทางของวัวตัวนี้ในวันนั้น (รายงานความโปร่งใสในเปเปอร์)
+const countDayRepins = async (farmId, cowId, from, to) => {
+    try {
+        const { rows } = await db.query(
+            `SELECT COUNT(*)::int AS repin_count FROM tb_cow_tracking_targets WHERE id_farms = $1 AND id_cows = $2 AND seed_at >= $3 AND seed_at < $4`,
+            [farmId, cowId, from.toISOString(), to.toISOString()]
+        )
+        return Number(rows[0]?.repin_count || 0)
+    } catch (err) {
+        if (err.code === '42P01') return 0
+        throw err
+    }
+}
+
 /**
  * @param {object} farm  แถวจาก tb_farms (ใช้ id_farms และโปรไฟล์เกณฑ์ THI)
  * @param {{date?: string, cowId?: string, now?: Date}} opts  date = 'YYYY-MM-DD' เวลาไทย (ไม่ระบุ = วันนี้), now ใช้ในการทดสอบ
@@ -66,24 +94,28 @@ const getCowBehaviorDay = async (farm, opts = {}) => {
     const profile = getFarmProfile(farm)
     const thresholds = getThresholds(profile)
 
-    const [cow, buckets] = await Promise.all([
+    const [cow, buckets, cows] = await Promise.all([
         findCow(farm.id_farms, cowId),
-        loadBuckets(farm.id_farms, from, to)
+        loadBuckets(farm.id_farms, from, to),
+        listFarmCows(farm.id_farms)
     ])
     const thi = buckets.map(b => ({ t: b.t.toISOString(), thi: round1(b.thi) }))
-    const base = { date: day, window: { from: from.toISOString(), to: to.toISOString() }, thi, thresholds, method: METHOD }
+    const base = { date: day, window: { from: from.toISOString(), to: to.toISOString() }, thi, thresholds, method: METHOD, cows }
     const empty = { bouts: [], movement: [], summary: null, current: null, interval_sec: null }
-    if (!cow) return { ...base, ...empty, cow: null, note_th: 'ยังไม่มีวัวที่ติดตามในฟาร์มนี้' }
+    if (!cow) return { ...base, ...empty, cow: null, repin_count: 0, note_th: 'ยังไม่มีวัวที่ติดตามในฟาร์มนี้' }
 
-    const { rows } = await db.query(`
-        SELECT observed_at, behavior, box_x1, box_y1, box_x2, box_y2, match_score, telemetry_id
-        FROM tb_cow_behavior_observations
-        WHERE id_cows = $1 AND method = $2 AND observed_at >= $3 AND observed_at < $4
-        ORDER BY observed_at
-    `, [cow.id_cows, METHOD, new Date(from.getTime() - PAD_MS).toISOString(), new Date(to.getTime() + PAD_MS).toISOString()])
+    const [{ rows }, repin_count] = await Promise.all([
+        db.query(`
+            SELECT observed_at, behavior, box_x1, box_y1, box_x2, box_y2, match_score, telemetry_id
+            FROM tb_cow_behavior_observations
+            WHERE id_cows = $1 AND method = $2 AND observed_at >= $3 AND observed_at < $4
+            ORDER BY observed_at
+        `, [cow.id_cows, METHOD, new Date(from.getTime() - PAD_MS).toISOString(), new Date(to.getTime() + PAD_MS).toISOString()]),
+        countDayRepins(farm.id_farms, cow.id_cows, from, to)
+    ])
 
     const cowOut = { id: cow.id_cows, tag_id: cow.tag_id, name: cow.name_cows }
-    if (!rows.length) return { ...base, ...empty, cow: cowOut, note_th: 'ไม่มีภาพของวัวตัวนี้ในวันที่เลือก' }
+    if (!rows.length) return { ...base, ...empty, cow: cowOut, repin_count, note_th: 'ไม่มีภาพของวัวตัวนี้ในวันที่เลือก' }
 
     const obs = rows.map(r => ({
         observedAt: r.observed_at,
@@ -156,6 +188,7 @@ const getCowBehaviorDay = async (farm, opts = {}) => {
     return {
         ...base,
         cow: cowOut,
+        repin_count,
         ...(snapshots ? { snapshots } : {}),
         bouts: clipped,
         movement,
@@ -238,7 +271,7 @@ const buildCowBehaviorCsv = async (farm, { date, cowId, kind = 'snapshots', now 
                 r4(s.box?.x1), r4(s.box?.y1), r4(s.box?.x2), r4(s.box?.y2), s.thi, s.temperature_c, s.humidity_pct]
         })
     }
-    const meta = `# farm=${farm.id_farms},date=${day.date},method=${day.method},interval_sec=${day.interval_sec ?? ''},times=Asia/Bangkok`
+    const meta = `# farm=${farm.id_farms},date=${day.date},method=${day.method},interval_sec=${day.interval_sec ?? ''},times=Asia/Bangkok,repin_count=${day.repin_count ?? 0}`
     const notes = kind === 'bouts' ? [] : [
         '# position: zone = cell in a 3x3 grid of the image (top-left ... center ... bottom-right); center/width/height = % of the image (0 = left/top, 100 = right/bottom)',
         '# moved_body = how far the feet moved since the previous image, in body lengths (still < 0.1 <= slight < 0.25 <= moving); box_x1..y2 = box corners (0-1 of the image)'
