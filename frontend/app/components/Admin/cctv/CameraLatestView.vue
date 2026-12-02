@@ -106,7 +106,12 @@ const targetNote = computed(() => {
   return null
 })
 
-const boxStyle = (b) => ({ left: `${b.x1 * 100}%`, top: `${b.y1 * 100}%`, width: `${(b.x2 - b.x1) * 100}%`, height: `${(b.y2 - b.y1) * 100}%` })
+const boxStyle = (b) => {
+  // กรอบเล็กอยู่ชั้นบนกว่ากรอบใหญ่ เพื่อให้คลิกเลือกวัวที่ซ้อนเหลื่อมกันได้ทุกตัว
+  const area = Math.max(0, (b.x2 - b.x1) * (b.y2 - b.y1))
+  const zIndex = Math.max(1, Math.min(190, Math.round((1 - area) * 180))) + (b.isTarget ? 10 : 0)
+  return { left: `${b.x1 * 100}%`, top: `${b.y1 * 100}%`, width: `${(b.x2 - b.x1) * 100}%`, height: `${(b.y2 - b.y1) * 100}%`, zIndex }
+}
 const clock = (iso) => new Date(new Date(iso).getTime() + 7 * 3600e3).toISOString().slice(11, 19)
 // ภาพเก่าแค่ไหน: กล้องส่งทุก 15–60 วิ เกิน 5 นาที = เริ่มขาด, เกิน 30 นาที = กล้อง/กล่องน่าจะหลุด
 const fresh = computed(() => {
@@ -131,7 +136,8 @@ const load = async () => {
       interval_sec: data.value?.interval_sec ?? null,
       device_id: data.value?.device_id ?? null,
       collect: data.value?.collect ?? null,
-      target: data.value?.target ?? null
+      target: data.value?.target ?? null,
+      raw: data.value
     })
   } catch (e) {
     console.warn('[CameraLatestView] load failed:', e?.message)

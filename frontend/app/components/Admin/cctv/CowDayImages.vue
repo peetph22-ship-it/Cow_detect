@@ -61,7 +61,9 @@ const props = defineProps({
   date: { type: String, required: true },
   // เปลี่ยนเมื่อเลือกวัวใหม่ เพื่อโหลดผลใหม่
   cowId: { type: String, default: '' },
-  cow: { type: Object, default: null }
+  cow: { type: Object, default: null },
+  // เพิ่มค่าเมื่อปักหมุดวัวตัวเดิมซ้ำ เพื่อโหลดกรอบเหลืองใหม่แม้ cowId เท่าเดิม
+  refreshKey: { type: Number, default: 0 }
 })
 
 const Admin = `${getNodeApiBase()}/Admin`
@@ -100,5 +102,5 @@ const load = async () => {
     loading.value = false
   }
 }
-watch(() => [props.farmId, props.date, props.cowId], load, { immediate: true })
+watch(() => [props.farmId, props.date, props.cowId, props.refreshKey], load, { immediate: true })
 </script>

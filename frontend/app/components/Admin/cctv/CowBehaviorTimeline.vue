@@ -35,7 +35,7 @@
     </div>
 
     <!-- เลือกวัวที่จะติดตาม (คลิกจากภาพล่าสุดหรือภาพย้อนหลัง) -->
-    <CowTargetPicker ref="pickerRef" :farm-id="farmId" @changed="onTargetChanged" />
+    <CowTargetPicker ref="pickerRef" :farm-id="farmId" :external-status="externalStatus" @changed="onTargetChanged" />
 
     <!-- ส่งออกข้อมูลวัวตัวนี้ทั้งวัน (เปิดด้วย Excel ได้) · ยังไม่ได้เลือกวัว = ปุ่มกดไม่ได้ พร้อมบอกเหตุผล -->
     <div class="flex flex-wrap items-center gap-2">
@@ -213,7 +213,7 @@
       </details>
 
       <!-- ภาพยืนยันรายชั่วโมง + กรอบวัวเป้าหมาย -->
-      <CowDayImages :farm-id="farmId" :date="date" :cow-id="data.cow?.id || ''" :cow="data.cow" />
+      <CowDayImages :farm-id="farmId" :date="date" :cow-id="data.cow?.id || ''" :cow="data.cow" :refresh-key="targetRefreshKey" />
 
       <!-- หมายเหตุ -->
       <div class="text-[11px] text-[#718078] leading-relaxed bg-[#f8faf9] rounded-2xl px-4 py-3 space-y-1">
@@ -235,10 +235,13 @@ import { hourlyMinutes } from '~/utils/behaviorHourly'
 
 const props = defineProps({
   farmId: { type: String, required: true },
-  intervalSec: { type: Number, default: null }
+  intervalSec: { type: Number, default: null },
+  // สถานะ /cow-target จาก CameraLatestView ส่งต่อให้ CowTargetPicker เพื่อไม่ยิง API ซ้ำ
+  externalStatus: { type: Object, default: null }
 })
 const emit = defineEmits(['target-changed'])
 const pickerRef = ref(null)
+const targetRefreshKey = ref(0)
 
 // อ่าน API base ตอน setup เท่านั้น ห้ามเรียกใน callback/setInterval
 const Admin = `${getNodeApiBase()}/Admin`
@@ -246,7 +249,16 @@ const Admin = `${getNodeApiBase()}/Admin`
 // เวลาไทยเสมอ ไม่ขึ้นกับเขตเวลาของเครื่องที่เปิด: เลื่อนเวลา +7 ชม. แล้วอ่านแบบ UTC
 const BKK_MS = 7 * 3600e3
 const bkk = (iso) => new Date(iso).getTime() + BKK_MS
-const today = new Date(Date.now() + BKK_MS).toISOString().slice(0, 10)
+const nowBkkDate = () => new Date(Date.now() + BKK_MS).toISOString().slice(0, 10)
+const today = ref(nowBkkDate())
+const syncToday = () => {
+  const cur = nowBkkDate()
+  if (cur !== today.value) {
+    const wasToday = date.value === today.value
+    today.value = cur
+    if (wasToday) date.value = cur
+  }
+}
 
 const ROWS = [
   { key: 'lying', label: 'นอน', color: '#3b82f6' },
@@ -264,7 +276,7 @@ const CROSSHAIR = { show: true, width: 1, position: 'front', stroke: { color: '#
 // จอมือถือ: ขีดเวลาทุก 6 ชม. และป้ายแกนแคบลง (ทั้ง 2 กราฟเท่ากัน)
 const MOBILE = [{ breakpoint: 640, options: { xaxis: { tickAmount: 4 }, yaxis: { labels: { minWidth: 88, maxWidth: 88 } } } }]
 
-const date = ref(today)
+const date = ref(today.value)
 const data = ref(null)
 const isLoading = ref(false)
 const error = ref('')
@@ -280,10 +292,11 @@ const fmtDur = (min) => {
 const fmtTime = (shiftedMs) => (shiftedMs >= windowMs.value[1] ? '24:00' : new Date(shiftedMs).toISOString().slice(11, 16))
 
 const shiftDay = (n) => {
+  syncToday()
   const d = new Date(`${date.value}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
   const next = d.toISOString().slice(0, 10)
-  if (next <= today) date.value = next
+  if (next <= today.value) date.value = next
 }
 
 const fetchData = async ({ silent = false } = {}) => {
@@ -349,18 +362,22 @@ const stopLiveTimer = () => {
 }
 const tickLive = () => {
   if (typeof document !== 'undefined' && document.hidden) return
-  if (date.value !== today) return
+  syncToday()
+  if (date.value !== today.value) return
   fetchData({ silent: true })
-  pickerRef.value?.loadStatus()
+  // ถ้าไม่ได้รับสถานะร่วมจาก CameraLatestView ค่อยโหลดเอง (ไม่ยิง /cow-target ซ้ำทุก 15 วิ)
+  if (!props.externalStatus) pickerRef.value?.loadStatus()
 }
 const startLiveTimer = () => {
   stopLiveTimer()
-  if (date.value !== today) return
+  syncToday()
+  if (date.value !== today.value) return
   liveTimer = setInterval(tickLive, effectiveIntervalSec.value * 1000)
 }
 const onVisible = () => {
   if (typeof document !== 'undefined' && document.hidden) return
-  if (date.value === today) tickLive()
+  syncToday()
+  if (date.value === today.value) tickLive()
 }
 
 watch(date, () => { fetchData(); startLiveTimer() })
@@ -378,8 +395,10 @@ onUnmounted(() => {
 
 // เลือกวัวใหม่แล้ว: ไปที่วันของภาพที่เลือก (คำนวณย้อนหลังเริ่มจากวันนั้น) และแจ้งจอภาพด้านบนให้อัปเดตกรอบทันที
 const onTargetChanged = (day) => {
+  syncToday()
+  targetRefreshKey.value++
   emit('target-changed', day)
-  if (day && day !== date.value && day <= today) date.value = day
+  if (day && day !== date.value && day <= today.value) date.value = day
   else fetchData()
 }
 

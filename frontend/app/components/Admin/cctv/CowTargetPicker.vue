@@ -41,7 +41,7 @@
           <button v-for="t in [{ key: 'latest', label: 'ภาพล่าสุด' }, { key: 'past', label: 'ภาพย้อนหลัง' }]" :key="t.key" type="button"
             class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
             :class="tab === t.key ? 'bg-[#24433a] text-white' : 'text-[#4e6057] hover:text-[#24433a]'"
-            @click="tab = t.key">{{ t.label }}</button>
+            @click="selectTab(t.key)">{{ t.label }}</button>
         </div>
 
         <!-- ภาพย้อนหลัง: เลือกวันและชั่วโมง -->
@@ -118,7 +118,9 @@ import axios from 'axios'
 import { getNodeApiBase } from '~/API/baseAPI'
 
 const props = defineProps({
-  farmId: { type: String, required: true }
+  farmId: { type: String, required: true },
+  // รับสถานะร่วมจาก CameraLatestView เพื่อไม่ต้องยิง GET /cow-target ซ้ำทุก 15 วิ
+  externalStatus: { type: Object, default: null }
 })
 const emit = defineEmits(['changed'])
 
@@ -126,7 +128,8 @@ const emit = defineEmits(['changed'])
 const Admin = `${getNodeApiBase()}/Admin`
 
 const BKK_MS = 7 * 3600e3
-const todayBkk = new Date(Date.now() + BKK_MS).toISOString().slice(0, 10)
+const nowBkkDate = () => new Date(Date.now() + BKK_MS).toISOString().slice(0, 10)
+const todayBkk = ref(nowBkkDate())
 const bkkDate = (iso) => new Date(new Date(iso).getTime() + BKK_MS).toISOString().slice(0, 10)
 const fmtDateTime = (iso) => {
   if (!iso) return '-'
@@ -141,7 +144,7 @@ const status = ref(null)
 const busy = ref(false)
 const dialog = ref(false)
 const tab = ref('latest')
-const pastDate = ref(todayBkk)
+const pastDate = ref(todayBkk.value)
 const pastImages = ref([])
 const pastSource = ref('')
 const pastLoading = ref(false)
@@ -180,11 +183,15 @@ const statusDetail = computed(() => {
 
 const boxStyle = (b, i) => {
   const color = selected.value === i ? '#24433a' : CLASS_COLOR[b.cls] || '#64748b'
+  // กรอบเล็กอยู่ชั้นบนกว่ากรอบใหญ่ และกรอบที่เลือกอยู่บนสุด เพื่อให้คลิกวัวที่ซ้อนกันได้ทุกตัว
+  const area = Math.max(0, (b.x2 - b.x1) * (b.y2 - b.y1))
+  const zIndex = selected.value === i ? 200 : Math.max(1, Math.min(190, Math.round((1 - area) * 180)))
   return {
     left: `${b.x1 * 100}%`, top: `${b.y1 * 100}%`,
     width: `${(b.x2 - b.x1) * 100}%`, height: `${(b.y2 - b.y1) * 100}%`,
     border: `${selected.value === i ? 4 : 2}px solid ${color}`,
-    background: selected.value === i ? 'rgba(36,67,58,0.18)' : 'transparent'
+    background: selected.value === i ? 'rgba(36,67,58,0.18)' : 'transparent',
+    zIndex
   }
 }
 
@@ -216,7 +223,15 @@ const loadPast = async () => {
   }
 }
 
+const selectTab = (t) => {
+  todayBkk.value = nowBkkDate()
+  tab.value = t
+  selected.value = null
+  if (t === 'past') loadPast()
+}
+
 const openDialog = async () => {
+  todayBkk.value = nowBkkDate()
   message.value = ''
   selected.value = null
   tagId.value = target.value?.cow?.tag_id || ''
@@ -226,8 +241,9 @@ const openDialog = async () => {
   await loadStatus()
 }
 
-// เปิดจากกรอบวัวที่คลิกบนจอภาพใหญ่โดยตรง: ใช้ภาพและลำดับกรอบเดียวกับที่ผู้ใช้เห็น
+// เปิดจากกรอบวัวที่คลิกบนจอภาพใหญ่โดยตรง: ใช้ภาพและลำดับกรอบเดียวกับที่ผู้ใช้เห็น (ไม่ใช้ watch(tab) เพื่อกัน selected ถูกล้าง)
 const openFromLatest = async (boxIndex, latestSnapshot = null) => {
+  todayBkk.value = nowBkkDate()
   message.value = ''
   tab.value = 'latest'
   if (!status.value) await loadStatus()
@@ -280,10 +296,17 @@ const stop = async () => {
 }
 const confirmStop = () => typeof window === 'undefined' || window.confirm('เลิกติดตามวัวตัวนี้? ข้อมูลที่บันทึกแล้วยังอยู่')
 
-watch(tab, (t) => { selected.value = null; if (t === 'past') loadPast() })
+watch(() => props.externalStatus, (val) => {
+  // อัปเดตสถานะติดตามจาก CameraLatestView เฉพาะตอนไม่ได้เปิด dialog อยู่ (กันภาพเปลี่ยนขณะกำลังคลิก)
+  if (!val || dialog.value) return
+  status.value = val
+})
 watch(pastDate, () => { selected.value = null; loadPast() })
 watch(pastSource, () => { selected.value = null })
-watch(() => props.farmId, loadStatus)
-onMounted(loadStatus)
+watch(() => props.farmId, () => { if (!props.externalStatus) loadStatus() })
+onMounted(() => {
+  if (props.externalStatus) status.value = props.externalStatus
+  else loadStatus()
+})
 defineExpose({ loadStatus, openFromLatest })
 </script>

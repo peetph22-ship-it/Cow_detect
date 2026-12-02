@@ -1334,6 +1334,7 @@
       ref="cowTimelineRef"
       :farm-id="farmId"
       :interval-sec="cameraCaptureMeta.interval_sec"
+      :external-status="cameraCaptureMeta.raw"
       class="animate-fade-up delay-250"
       @target-changed="onCowTargetChanged"
     />
@@ -1595,7 +1596,7 @@ const farmMethod = ref(null)
 const editingCamera = ref(null)
 const cameraLatestRef = ref(null)
 const cowTimelineRef = ref(null)
-const cameraCaptureMeta = ref({ interval_sec: null, device_id: null, collect: null, target: null })
+const cameraCaptureMeta = ref({ interval_sec: null, device_id: null, collect: null, target: null, raw: null })
 const collectBusy = ref(false)
 const collectError = ref('')
 
