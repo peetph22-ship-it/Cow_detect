@@ -27,6 +27,9 @@ const perfect = []
 for (let s = 0; s < 7200; s += 15) perfect.push({ t: at(s), behavior: V.behaviorAt(intervals, at(s)) })
 let r = V.compare(perfect, intervals, [15, 60, 300])
 assert.strictEqual(r.agreement.accuracy_pct, 100); assert.strictEqual(r.agreement.kappa, 1)
+assert.deepStrictEqual(r.continuity, {
+    total_snapshots: 479, seen_snapshots: 479, coverage_seen_pct: 100, not_visible_pct: 0, longest_tracked_bout_min: 119.8
+})
 const s15 = r.sensitivity[0]
 for (const k of V.BEHAVIORS) assert.ok(Math.abs(s15.system[k].diff) <= 0.5, `${k} diff ${s15.system[k].diff} at 15 s`)
 assert.deepStrictEqual(s15.system.bouts, { lying: 2, standing: 1, feeding: 1 })
@@ -61,5 +64,17 @@ assert.ok(Math.abs(r.sensitivity[0].system.lying.diff) <= 0.5, `gap not counted 
 
 // subsample: จาก 15 วิเหลือ 60 วิ = 1 ใน 4
 assert.strictEqual(V.subsample(perfect, 60).length, 120)
+
+// continuityStats: หาย 3 ภาพติดกันตรงกลาง 10 นาที -> แยกเป็นช่วงต่อเนื่อง 2 ช่วง ยาวสุด ~5 นาที
+const splitObs = Array.from({ length: 40 }, (_, i) => ({
+    t: at(i * 15),
+    behavior: i >= 18 && i <= 20 ? 'not_visible' : (i < 10 ? 'lying' : 'standing')
+}))
+const cSplit = V.continuityStats(splitObs, 15)
+assert.strictEqual(cSplit.total_snapshots, 40)
+assert.strictEqual(cSplit.seen_snapshots, 37)
+assert.strictEqual(cSplit.coverage_seen_pct, 92.5)
+assert.strictEqual(cSplit.not_visible_pct, 7.5)
+assert.ok(cSplit.longest_tracked_bout_min >= 4.5 && cSplit.longest_tracked_bout_min <= 5.0, `longest ${cSplit.longest_tracked_bout_min}`)
 
 console.log('test_video_validation: all passed')

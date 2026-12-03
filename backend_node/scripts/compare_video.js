@@ -116,6 +116,10 @@ const print = (r, abs) => {
     L(`คำตอบจากวิดีโอ: นอน ${r.truth.minutes.lying} · ยืน ${r.truth.minutes.standing} · กิน ${r.truth.minutes.feeding} นาที (นอน ${r.truth.bouts.lying} ครั้ง, ยืน ${r.truth.bouts.standing}, กิน ${r.truth.bouts.feeding})`)
     const g = r.agreement
     L(`\nทายท่าถูกต่อภาพ: ${g.accuracy_pct ?? '-'}% จาก ${g.n} ภาพ · kappa ${g.kappa ?? '-'} · ระบบหาวัวไม่เจอ ${g.system_not_visible_pct ?? '-'}%`)
+    if (r.continuity) {
+        const c = r.continuity
+        L(`ความต่อเนื่องการติดตาม: เห็นวัว ${c.coverage_seen_pct ?? '-'}% (${c.seen_snapshots}/${c.total_snapshots} ภาพ) · ไม่เห็น ${c.not_visible_pct ?? '-'}% · ติดตามต่อเนื่องยาวสุด ${c.longest_tracked_bout_min} นาที`)
+    }
     L('  ตาราง (แถว = วิดีโอ, คอลัมน์ = ระบบ): ' + ['lying', 'standing', 'feeding', 'not_visible'].map(c => TH[c]).join(' / '))
     for (const k of ['lying', 'standing', 'feeding']) L(`    ${TH[k].padEnd(4)} ${['lying', 'standing', 'feeding', 'not_visible'].map(c => String(g.confusion[k][c]).padStart(5)).join('')}`)
     L('\nความคลาดของเวลารวม (นาที, ระบบ − วิดีโอ) และจำนวนครั้ง ตามรอบถ่ายภาพ')

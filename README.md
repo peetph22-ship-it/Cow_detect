@@ -200,7 +200,7 @@ testYOLO26/
 │   ├── migrations/                # SQL สำหรับ Supabase
 │   └── scripts/                   # test_*.js (เทสต์), eval_counts.js (วัดผลโมเดล),
 │                                  # rehearsal_report.js (รายงานซ้อม อ่านอย่างเดียว), download_collected.js (ดึงภาพที่เก็บ),
-│                                  # free_collected.js (ตรวจสำเนาแล้วลบภาพออกจาก Storage)
+│                                  # free_collected.js (ตรวจสำเนาแล้วลบภาพออกจาก Storage), prepare_annotation_set.js (สุ่มภาพ+ป้ายตั้งต้น YOLO)
 ├── frontend/                      # Nuxt 4 (Cloudflare Pages)
 │   └── app/  pages/ components/ composables/ utils/ (browserYolo.ts, farmerCharts.ts ...)
 ├── firmware/cowcare_sensor/       # ESP32-S3 firmware (ค่าเน็ต/กล้องใน secrets.h, วิธีต่อ SHT40 ใน README ของโฟลเดอร์)
@@ -244,6 +244,7 @@ ssh -i ~/.ssh/cowcare_oracle ubuntu@<PUBLIC_IP> 'sudo journalctl -u cowcare-work
 node backend_node/scripts/download_collected.js --farm <farm_id> --date 2026-12-06
 node backend_node/scripts/free_collected.js --farm <farm_id> --date 2026-12-06 --backup <สำเนาที่ 2>          # ตรวจอย่างเดียว
 node backend_node/scripts/free_collected.js --farm <farm_id> --date 2026-12-06 --backup <สำเนาที่ 2> --delete # ลบ (ต้องพิมพ์วันที่ยืนยัน)
+node backend_node/scripts/prepare_annotation_set.js --in backend/training_archive/farm_collect --out /tmp/cowcare_gt --count 120 --seed 20261207 # สุ่มภาพ+YOLO pre-labels
 ```
 
 | ตัวแปร (`backend_node/.env`) | ค่าเริ่มต้น | คำอธิบาย |

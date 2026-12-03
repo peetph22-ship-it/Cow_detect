@@ -1,6 +1,6 @@
 # 📌 สมุดเช็กสถานะงานต่อเนื่อง + ภาพรวมแผนโครงการ (Work Checkpoint)
 
-> **อัปเดตล่าสุด:** 3 ธ.ค. 2569 เวลา 10:50 น.
+> **อัปเดตล่าสุด:** 3 ธ.ค. 2569 เวลา 11:03 น.
 > **วิธีใช้เมื่อโทเคนหมด / สลับโมเดล / เปิดแชตใหม่:** พิมพ์สั่ง Agent สั้น ๆ ว่า
 > **`"อ่าน docs/WORK_CHECKPOINT.md และเช็ก git status / git branch แล้วทำต่อจากจุดที่ค้าง"`**
 
@@ -15,13 +15,13 @@
 
 ## 1. สถานะล่าสุด ณ ตอนนี้ (Snapshot)
 
-- **Branch ปัจจุบันในเครื่อง:** `fix/consistent-3-postures` (งาน **V3** — โค้ด + 24/24 เทสต์ + `nuxi generate` + ทดสอบเบราว์เซอร์ผ่านครบแล้ว **รอผู้ใช้ merge เข้า `main`**)
-- **`main` ล่าสุด:** `e582cbb` (รวม `V1`, `V2`, และ `fix/worker-hang-and-cam-health` เรียบร้อยแล้ว)
+- **Branch ปัจจุบันในเครื่อง:** `feat/paper-dataset-tools` (งาน **V4** — งานเขียนโค้ดชุดสุดท้ายก่อน Code Freeze 5 ธ.ค. เสร็จครบ 25/25 เทสต์แล้ว **รอผู้ใช้ merge เข้า `main`**)
+- **`main` ล่าสุด:** `f7f1689` (รวม `V1`, `V2`, `fix/worker-hang-and-cam-health`, และ `V3` เรียบร้อยแล้ว)
 - **ไฟล์ในเครื่องที่ตั้งใจไม่ commit (ห้ามลบ/ห้าม stage):** `.claude/launch.json`, `hardware_*.json`, `reference_2026-11-30.csv`
-- **คำสั่งที่ผู้ใช้ต้องรันเพื่อ merge V3 ก่อนเริ่มงานถัดไป (`V4`):**
+- **คำสั่งที่ผู้ใช้ต้องรันเพื่อ merge V4 เข้า `main` (ปิดงานโค้ดครบ `V1–V4` ก่อน Code Freeze 5 ธ.ค.):**
   ```bash
   git switch main
-  git merge --no-edit fix/consistent-3-postures
+  git merge --no-edit feat/paper-dataset-tools
   git push origin main
   ```
 
@@ -29,13 +29,13 @@
 
 ## 2. สรุปภาพรวม: ทำอะไรไปแล้ว vs ขาดอะไร (ก่อน Code Freeze 5 ธ.ค.)
 
-### ก. ฝั่งซอฟต์แวร์ (AI Agent ทำได้ทันที)
+### ก. ฝั่งซอฟต์แวร์ (ครบ 100% ก่อน Code Freeze 5 ธ.ค. ✅)
 - [x] **งาน A–D (`chore/agent-tasks-1201`)** — รายงานซ้อมนับ `busy`, ภาพล่าสุดรีเฟรช ≥15 วิ, เช็กลิสต์วันฟาร์ม, สร้าง `.docx` ใหม่ (merge เข้า `main` แล้ว)
 - [x] **งาน `V1` (`feat/live-cow-cockpit`, `d9ce977`)** — คลิกเลือกวัวจาก `CameraLatestView`, ลด `/cow-target` ซ้ำ, `z-index` กรอบซ้อน, กราฟอัปเดตสด 15 วิ, แถบ Collect Mode บน `farm_detail` (merge เข้า `main` แล้ว)
 - [x] **งาน `V2` (`feat/repin-and-cow-selector`, `de64491`)** — ปักหมุดแก้ย้อนหลังระดับ 15 วิจาก `collect/` (2-step lazy load), สลับดูวัวหลายตัว (`cowId`), นับ `repin_count` ใน JSON/CSV, ปุ่มลัดใน `CowDayImages` (merge เข้า `main` แล้ว)
 - [x] **แก้เฉพาะกิจ (`fix/worker-hang-and-cam-health`, `e582cbb`)** — กัน `local_vision_worker.js` ค้างเงียบหลังพับฝา Mac/เน็ตสะดุด (HTTP 30s + DB `query_timeout` 45s + `recoverStale` ทุก 5 นาที) + เตือน `CAM ERR`/`CAM NET` ใน `deviceHealth.js` (merge เข้า `main` แล้ว)
-- [x] **งาน `V3` (`fix/consistent-3-postures`)** — รวมท่าดื่มน้ำเข้ากับยืนในระดับฝูง (`cameraBehavior.js`, `farmer.js`, `herdExport.js`, `CameraLatestView.vue`, `farm_detail-[id].vue`, `CowDayImages.vue`) ให้ตรงนิยาม 3 ท่าของเปเปอร์ (`นอน / ยืน / กิน`) + `test_camera_behavior.js` + อัปเดต `test_herd_export.js` (**เสร็จครบ 24/24 เทสต์ + build + browser test — รอผู้ใช้ merge เข้า `main`**)
-- [ ] **งาน `V4` (`feat/paper-dataset-tools`)** — สร้าง `prepare_annotation_set.js` (สุ่มภาพ Stratified + แปลงกรอบเป็น YOLO Pre-labels) และเพิ่มสถิติความต่อเนื่องใน `videoValidation.js` / `compare_video.js` **(คิวถัดไป — ทำหลังผู้ใช้ merge `V3`)**
+- [x] **งาน `V3` (`fix/consistent-3-postures`, `f7f1689`)** — รวมท่าดื่มน้ำเข้ากับยืนในระดับฝูง (`cameraBehavior.js`, `farmer.js`, `herdExport.js`, `CameraLatestView.vue`, `farm_detail-[id].vue`, `CowDayImages.vue`) ให้ตรงนิยาม 3 ท่าของเปเปอร์ (`นอน / ยืน / กิน`) (merge เข้า `main` แล้ว)
+- [x] **งาน `V4` (`feat/paper-dataset-tools`)** — สร้าง `prepare_annotation_set.js` (สุ่มภาพ Stratified แบบไม่ลำเอียง + แปลงกรอบเป็น YOLO Pre-labels + `classes.txt` + `manifest.csv`) และเพิ่มสถิติความต่อเนื่อง (`continuity`) ใน `videoValidation.js` / `compare_video.js` + 25/25 เทสต์ผ่าน (**รอผู้ใช้ merge เข้า `main`**)
 
 ### ข. ฝั่งฮาร์ดแวร์ & เตรียมหน้างาน (ผู้ใช้ทำควบคู่ — เป้าหมายวันฟาร์ม 6–7 ธ.ค.)
 - [x] **ทดสอบความเสถียรยาวข้ามคืน (รอบภาพ 60 วิ, 2 ธ.ค. 15:22 – 3 ธ.ค. 10:10 รวม 18.8 ชม.)**:
@@ -90,13 +90,13 @@
 
 ## 5. เช็กลิสต์ย่อยสำหรับงานคิวถัดไป: `V4` (`feat/paper-dataset-tools` — ทำหลังผู้ใช้ merge `V3`)
 
-- [ ] **ขั้นที่ 1 — แตกกิ่ง:** เช็ก `main` ล่าสุดรวม `fix/consistent-3-postures` แล้วแตก `git switch -c feat/paper-dataset-tools`
-- [ ] **ขั้นที่ 2 — สร้าง `backend_node/scripts/prepare_annotation_set.js` (อ่านไฟล์ในเครื่องอย่างเดียว ไม่ต่อ DB):**
+- [x] **ขั้นที่ 1 — แตกกิ่ง:** เช็ก `main` ล่าสุดรวม `fix/consistent-3-postures` (`f7f1689`) แล้วแตก `git switch -c feat/paper-dataset-tools`
+- [x] **ขั้นที่ 2 — สร้าง `backend_node/scripts/prepare_annotation_set.js` (อ่านไฟล์ในเครื่องอย่างเดียว ไม่ต่อ DB):**
   - รับ `--in <โฟลเดอร์จาก download_collected.js> --out <โฟลเดอร์ปลายทาง> [--count 120] [--seed 20261207]`
   - สุ่มเลือกภาพที่ `status === 'ok'` แบบ Stratified ตามชั่วโมงของวัน ด้วย PRNG ที่ใช้ `seed` คงที่ (รันซ้ำได้ชุดเดิม 100%)
   - คัดลอก `.jpg` ไป `images/` + แปลงกรอบจาก `.json` (`x1,y1,x2,y2`) เป็น `labels/<name>.txt` รูปแบบ YOLO (`<class_idx> <cx> <cy> <w> <h>`) พร้อม `classes.txt` (`drinking`, `feeding`, `lying down`, `standing`) และ `manifest.csv`
-- [ ] **ขั้นที่ 3 — เพิ่มสถิติความต่อเนื่องใน `videoValidation.js` + `compare_video.js`:**
+- [x] **ขั้นที่ 3 — เพิ่มสถิติความต่อเนื่องใน `videoValidation.js` + `compare_video.js`:**
   - เพิ่ม `coverage_seen_pct`, `not_visible_pct`, `longest_tracked_bout_min` ในรายงานและ `--json`
-- [ ] **ขั้นที่ 4 — Unit Tests & เอกสาร:**
-  - สร้าง `backend_node/scripts/test_prepare_annotation_set.js` + อัปเดต `test_video_validation.js` → รันเทสต์ผ่านทั้งหมด (`25/25`)
+- [x] **ขั้นที่ 4 — Unit Tests & เอกสาร:**
+  - สร้าง `backend_node/scripts/test_prepare_annotation_set.js` + อัปเดต `test_video_validation.js` → รันเทสต์ผ่านทั้งหมด (**25/25**)
   - อัปเดต `docs/WORK_CHECKPOINT.md`, `README.md`, `docs/HANDOFF.md`, `docs/PROJECT_PLAN.md` แล้ว commit บนกิ่ง `feat/paper-dataset-tools`

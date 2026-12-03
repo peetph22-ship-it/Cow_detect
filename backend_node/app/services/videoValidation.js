@@ -150,6 +150,48 @@ const snapshotAgreement = (obs, intervals) => {
     return { n, accuracy_pct: n ? round1((correct / n) * 100) : null, system_not_visible_pct: n ? round1((missed / n) * 100) : null, kappa, confusion: matrix }
 }
 
+// ความต่อเนื่องของการติดตามวัวเป้าหมายในช่วงที่เทียบ (สำหรับตารางในเปเปอร์)
+const continuityStats = (obs, intervalSec = 15) => {
+    const total = obs.length
+    if (!total) {
+        return { total_snapshots: 0, seen_snapshots: 0, coverage_seen_pct: null, not_visible_pct: null, longest_tracked_bout_min: 0 }
+    }
+    const seen = obs.filter(o => BEHAVIORS.includes(o.behavior)).length
+    const { bouts } = buildBouts(
+        obs.map(o => ({ observedAt: new Date(o.t).toISOString(), behavior: o.behavior })),
+        { intervalSec }
+    )
+    // รวมช่วงที่เห็นวัวต่อเนื่องกัน (ไม่ว่าจะเป็น นอน/ยืน/กิน) จนกว่าจะหลุดเป็น not_visible หรือกล้องขาดช่วง
+    let longestMs = 0
+    let curStart = null
+    let curEnd = null
+    for (const b of bouts) {
+        if (b.behavior === 'not_visible') {
+            if (curStart != null) longestMs = Math.max(longestMs, curEnd - curStart)
+            curStart = null
+            curEnd = null
+            continue
+        }
+        const s = Date.parse(b.start)
+        const e = Date.parse(b.end)
+        if (curStart != null && Math.abs(s - curEnd) <= 1000) {
+            curEnd = Math.max(curEnd, e)
+        } else {
+            if (curStart != null) longestMs = Math.max(longestMs, curEnd - curStart)
+            curStart = s
+            curEnd = e
+        }
+    }
+    if (curStart != null) longestMs = Math.max(longestMs, curEnd - curStart)
+    return {
+        total_snapshots: total,
+        seen_snapshots: seen,
+        coverage_seen_pct: round1((seen / total) * 100),
+        not_visible_pct: round1(((total - seen) / total) * 100),
+        longest_tracked_bout_min: round1(longestMs / 60e3)
+    }
+}
+
 /**
  * รายงานเทียบทั้งหมด
  * @param {Array<{t, behavior}>} obs  ผลของระบบ (ms, เรียงเวลา)
@@ -185,8 +227,9 @@ const compare = (obs, intervals, steps = [15, 30, 60, 120, 300]) => {
             video_visible_minutes: round1(ranges.reduce((a, r) => a + (r.end - r.start), 0) / 60e3) },
         truth: { minutes: truth, bouts: truthBouts },
         agreement: snapshotAgreement(inWin, intervals),
+        continuity: continuityStats(inWin, steps[0] || 15),
         sensitivity
     }
 }
 
-module.exports = { BEHAVIORS, normBehavior, toIntervals, behaviorAt, budgetOfIntervals, boutCounts, subsample, snapshotAgreement, compare }
+module.exports = { BEHAVIORS, normBehavior, toIntervals, behaviorAt, budgetOfIntervals, boutCounts, subsample, snapshotAgreement, continuityStats, compare }
