@@ -65,6 +65,12 @@ const summarizeHealth = ({ last_heartbeat_at, health, last_reading_at, last_seen
     else if (h.sensor_model && !['sht4x', 'sht40'].includes(h.sensor_model)) {
         warnings.push(`หัววัดเป็นรุ่น ${h.sensor_model.toUpperCase()} ไม่ใช่ SHT40 ที่สั่ง (ยังอ่านค่าได้ แต่ความแม่นเป็นไปตามสเปกของรุ่นนี้)`)
     }
+    // firmware 1.4+: สถานะการดึง/ส่งภาพจากกล้องในรอบล่าสุด (CAM_ERR=2, CAM_NET=3)
+    if (h.camera_enabled !== false && h.camera_status === 2) {
+        warnings.push('กล่องดึงภาพจากกล้องไม่ได้ (CAM ERR) ตรวจไฟกล้อง สาย LAN/Wi-Fi และ IP กล้อง')
+    } else if (h.camera_enabled !== false && h.camera_status === 3) {
+        warnings.push('กล่องดึงภาพได้แต่ส่งขึ้นระบบไม่สำเร็จ (CAM NET) ตรวจสัญญาณอินเทอร์เน็ต')
+    }
 
     let status
     let message

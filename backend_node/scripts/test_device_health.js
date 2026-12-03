@@ -38,4 +38,14 @@ assert.strictEqual(warn('sht3x').sensor_model, 'sht3x')
 assert.strictEqual(sanitizeHeartbeat({ sensor_addr: 68 }).sensor_addr, 68)
 assert.strictEqual(sanitizeHeartbeat({ heater_pulses: 3 }).heater_pulses, 3)
 
+// สถานะกล้องใน heartbeat: CAM_ERR=2 และ CAM_NET=3 ต้องเตือน, CAM_OK=1 หรือปิดกล้องต้องไม่เตือน
+const camWarn = (camera_enabled, camera_status) => summarizeHealth({
+    last_heartbeat_at: now, last_reading_at: now,
+    health: sanitizeHeartbeat({ sensor_model: 'sht4x', sensor_ok: true, sensor_last_ok_s: 3, camera_enabled, camera_status })
+}).warnings
+assert.ok(camWarn(true, 2).some(w => w.includes('CAM ERR')))
+assert.ok(camWarn(true, 3).some(w => w.includes('CAM NET')))
+assert.ok(!camWarn(true, 1).some(w => w.includes('CAM')))
+assert.ok(!camWarn(false, 2).some(w => w.includes('CAM')))
+
 console.log('test_device_health: all passed')

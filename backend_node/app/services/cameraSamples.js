@@ -10,7 +10,24 @@
  * env: CAMERA_SAMPLE_BUCKET (ค่าเริ่มต้น camera-samples), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
  */
 const BUCKET = process.env.CAMERA_SAMPLE_BUCKET || 'camera-samples'
+const STORAGE_TIMEOUT_MS = Number(process.env.STORAGE_TIMEOUT_MS) || 30000
 const { MODEL_FILE } = require('./modelStore')
+
+// ตัด HTTP socket ที่ค้างตายเมื่อเน็ตสะดุดหรือโน้ตบุ๊กหลับ-ตื่นกลางทาง
+const fetchWithTimeout = (ms = STORAGE_TIMEOUT_MS) => (url, init = {}) => {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(Object.assign(new Error(`storage request timeout after ${ms} ms`), { name: 'TimeoutError', code: 'ETIMEDOUT' })), ms)
+    if (timer.unref) timer.unref()
+    const onAbort = () => ctrl.abort(init.signal.reason)
+    if (init.signal) {
+        if (init.signal.aborted) ctrl.abort(init.signal.reason)
+        else init.signal.addEventListener('abort', onAbort, { once: true })
+    }
+    return fetch(url, { ...init, signal: ctrl.signal }).finally(() => {
+        clearTimeout(timer)
+        if (init.signal) init.signal.removeEventListener('abort', onAbort)
+    })
+}
 
 let client = null
 const getClient = () => {
@@ -19,7 +36,7 @@ const getClient = () => {
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY
     if (!url || !key) return null
     const { createClient } = require('@supabase/supabase-js')
-    client = createClient(url, key, { auth: { persistSession: false } })
+    client = createClient(url, key, { auth: { persistSession: false }, global: { fetch: fetchWithTimeout() } })
     return client
 }
 

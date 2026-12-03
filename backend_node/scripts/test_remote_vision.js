@@ -207,6 +207,27 @@ const { runBatch, acquireLock, releaseLock, isNetworkError, MAX_ATTEMPTS } = req
         assert.ok(files.has(`pending/${oldName}`) && files.has(`processing/${newName}`))
         files.delete(`pending/${oldName}`); files.delete(`processing/${newName}`)
 
+        // ---- socket ค้างหลังพับฝา/เน็ตสะดุด: ติด itemTimeoutMs -> นับเป็น offline คืนเข้าคิวไม่นับครั้งเสีย แต่ vision timeout ยังนับครั้งเสีย ----
+        assert.strictEqual(isNetworkError(Object.assign(new Error('Query read timeout'), { name: 'Error' })), true)
+        assert.strictEqual(isNetworkError(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })), true)
+        assert.strictEqual(isNetworkError(new Error('vision timeout after 120000 ms')), false, 'YOLO timeout ต้องยังนับครั้งเสีย')
+        const hangName = queue.queueName({ capturedAt: new Date((now - 120) * 1000), farmId: FARM, deviceId: DEV, receivedAt: new Date() })
+        files.set(`pending/${hangName}`, JPEG)
+        const hangAttempts = new Map()
+        const hangRes = await runBatch({
+            queue,
+            processQueued: () => new Promise(() => {}),  // จำลอง socket ค้างไม่ตอบเลย
+            attempts: hangAttempts,
+            log: () => {},
+            itemTimeoutMs: 40
+        })
+        assert.strictEqual(hangRes.offline, true, 'timeout ต้องนับเป็น offline ไม่ค้างเงียบ')
+        assert.strictEqual(hangRes.failed, 0)
+        assert.strictEqual(hangAttempts.size, 0, 'ไม่นับครั้งเสียเมื่อติด network/sleep timeout')
+        assert.ok(files.has(`pending/${hangName}`), 'คืนภาพกลับ pending/ แล้ว')
+        const okAfterHang = await runBatch({ queue, processQueued: async () => ({}), attempts: hangAttempts, log: () => {}, itemTimeoutMs: 500 })
+        assert.strictEqual(okAfterHang.done, 1, 'รอบถัดไปดึงภาพเดิมมาทำต่อจนจบได้')
+
         // ไฟล์ล็อก: PID ที่ยังมีชีวิต = ไม่ให้เปิดซ้ำ, PID ที่ตายแล้ว = เปิดได้
         const os = require('os'), fsx = require('fs')
         const lock = path.join(os.tmpdir(), `cowcare_test_lock_${process.pid}`)

@@ -23,6 +23,23 @@ const FAILED_PREFIX = 'pending-failed'
 const PROCESSING_PREFIX = 'processing'
 // ภาพหนึ่งใช้ไม่ถึง 10 วิ ค้างใน processing/ เกิน 10 นาที = worker ที่จองไว้ตายไปแล้ว
 const STALE_MS = 10 * 60 * 1000
+const STORAGE_TIMEOUT_MS = Number(process.env.STORAGE_TIMEOUT_MS) || 30000
+
+// ตัด HTTP socket ที่ค้างตาย (เช่น พับฝาโน้ตบุ๊กกลางทางแล้วตื่น) เพื่อไม่ให้ worker ค้างเงียบ
+const fetchWithTimeout = (ms = STORAGE_TIMEOUT_MS) => (url, init = {}) => {
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(Object.assign(new Error(`storage request timeout after ${ms} ms`), { name: 'TimeoutError', code: 'ETIMEDOUT' })), ms)
+    if (timer.unref) timer.unref()
+    const onAbort = () => ctrl.abort(init.signal.reason)
+    if (init.signal) {
+        if (init.signal.aborted) ctrl.abort(init.signal.reason)
+        else init.signal.addEventListener('abort', onAbort, { once: true })
+    }
+    return fetch(url, { ...init, signal: ctrl.signal }).finally(() => {
+        clearTimeout(timer)
+        if (init.signal) init.signal.removeEventListener('abort', onAbort)
+    })
+}
 
 let client = null
 const getClient = () => {
@@ -31,7 +48,7 @@ const getClient = () => {
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY
     if (!url || !key) return null
     const { createClient } = require('@supabase/supabase-js')
-    client = createClient(url, key, { auth: { persistSession: false } })
+    client = createClient(url, key, { auth: { persistSession: false }, global: { fetch: fetchWithTimeout() } })
     return client
 }
 // สำหรับเทสต์: ใส่ storage ปลอม (ต้องมี .storage.from(bucket).upload/list/download/remove/move)

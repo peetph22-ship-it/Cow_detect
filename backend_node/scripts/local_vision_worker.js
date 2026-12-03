@@ -23,17 +23,32 @@ const fs = require('fs')
 const os = require('os')
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true })
 if (!process.env.VISION_THREADS) process.env.VISION_THREADS = '4'
+// จับเวลา query ฝั่ง JS กัน TCP socket ค้างตายหลังพับฝา/เน็ตหลุด (ไม่กระทบ Render)
+if (!process.env.DB_QUERY_TIMEOUT_MS) process.env.DB_QUERY_TIMEOUT_MS = '45000'
 
 const MAX_ATTEMPTS = 3
 const POLL_MS = Math.max(1, Number(process.env.WORKER_POLL_SEC || 5)) * 1000
+const STALE_CHECK_MS = 5 * 60 * 1000
+const ITEM_TIMEOUT_MS = Math.max(1000, Number(process.env.WORKER_ITEM_TIMEOUT_MS || 150000))
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+const withTimeout = (promise, ms, label = 'worker step') => {
+    let timer
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Object.assign(new Error(`${label} timed out after ${ms} ms`), { name: 'TimeoutError', code: 'ETIMEDOUT' })), ms)
+        if (timer.unref) timer.unref()
+    })
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
 
-// ผิดพลาดเพราะเน็ต/เชื่อมต่อ (ลองใหม่ได้เรื่อย ๆ) ไม่ใช่เพราะภาพหรือข้อมูลเสีย
+// ผิดพลาดเพราะเน็ต/เชื่อมต่อ/socket ค้าง (ลองใหม่ได้เรื่อย ๆ) ไม่ใช่เพราะภาพหรือโมเดล YOLO พัง
 const NET_CODES = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE', 'ECONNABORTED', '57P01', '57P03', '08000', '08001', '08003', '08006'])
 const isNetworkError = (err) => {
     for (let e = err, i = 0; e && i < 4; e = e.cause, i++) {
+        const msg = String(e.message || '')
+        if (/vision timeout/i.test(msg)) return false
         if (NET_CODES.has(e.code) || NET_CODES.has(e.errno)) return true
-        if (/fetch failed|socket hang up|Connection terminated|connection timeout|timeout exceeded|getaddrinfo|network/i.test(String(e.message || ''))) return true
+        if (e.name === 'TimeoutError' || e.name === 'AbortError') return true
+        if (/fetch failed|socket hang up|Connection terminated|connection timeout|Query read timeout|timeout exceeded|timed? out|aborted|getaddrinfo|network/i.test(msg)) return true
     }
     return false
 }
@@ -60,17 +75,20 @@ const releaseLock = (file = LOCK_FILE) => {
  * ทุกภาพต้องจอง (queue.claim) ก่อน ภาพที่ worker อื่นจองไปแล้วจะถูกข้าม (skipped)
  * deps: { queue: visionQueue, processQueued(meta, jpeg), attempts: Map, log, shouldStop() }
  */
-const runBatch = async ({ queue, processQueued, attempts, log = console.log, shouldStop = () => false, limit = 50 }) => {
-    const items = await queue.listPending(limit)
+const runBatch = async ({ queue, processQueued, attempts, log = console.log, shouldStop = () => false, limit = 50, itemTimeoutMs = ITEM_TIMEOUT_MS }) => {
+    const items = await withTimeout(queue.listPending(limit), itemTimeoutMs, 'listPending')
     const stats = { done: 0, failed: 0, retry: 0, skipped: 0, empty: items.length === 0, offline: false }
     for (const meta of items) {
         if (shouldStop()) break
         const t0 = Date.now()
-        if (!(await queue.claim(meta.name))) { stats.skipped++; continue }
+        if (!(await withTimeout(queue.claim(meta.name), itemTimeoutMs, 'claim'))) { stats.skipped++; continue }
         try {
-            const jpeg = await queue.download(meta.name)
-            const r = await processQueued(meta, jpeg)
-            await queue.remove(meta.name)
+            const r = await withTimeout((async () => {
+                const jpeg = await queue.download(meta.name)
+                const res = await processQueued(meta, jpeg)
+                await queue.remove(meta.name)
+                return res
+            })(), itemTimeoutMs, 'process item')
             attempts.delete(meta.name)
             stats.done++
             const lag = Math.round((Date.now() - meta.receivedAt.getTime()) / 1000)
@@ -79,7 +97,7 @@ const runBatch = async ({ queue, processQueued, attempts, log = console.log, sho
                 : `[Worker] ${bkk(meta.capturedAt)} ภาพจากฟาร์ม ${meta.farmId.slice(0, 8)} เสร็จใน ${Date.now() - t0} ms (รอคิว ${lag} วิ)`)
         } catch (err) {
             if (isNetworkError(err)) {
-                try { await queue.release(meta.name) } catch (e) { /* เน็ตหลุดอยู่: ค้างใน processing/ แล้วถูกคืนเองตอนเปิด worker ครั้งหน้า */ }
+                try { await withTimeout(queue.release(meta.name), Math.min(itemTimeoutMs, 15000), 'release') } catch (e) { /* เน็ตหลุดอยู่: ค้างใน processing/ แล้วถูกคืนเองในรอบ recoverStale */ }
                 stats.offline = true
                 stats.offlineError = err.message
                 break
@@ -132,8 +150,14 @@ const main = async () => {
     const attempts = new Map()
     let backoff = 0
     let total = 0
+    let lastStaleCheck = Date.now()
     while (!stop) {
         try {
+            if (Date.now() - lastStaleCheck >= STALE_CHECK_MS) {
+                lastStaleCheck = Date.now()
+                const recovered = await withTimeout(queue.recoverStale(), ITEM_TIMEOUT_MS, 'recoverStale')
+                if (recovered) console.log(`[Worker] คืนภาพที่ค้างใน processing/ ${recovered} ภาพเข้าคิว`)
+            }
             const s = await runBatch({ queue, processQueued: camera._processQueued, attempts, shouldStop: () => stop })
             total += s.done
             if (s.offline) {
