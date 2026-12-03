@@ -1,6 +1,6 @@
 # 📌 สมุดเช็กสถานะงานต่อเนื่อง + ภาพรวมแผนโครงการ (Work Checkpoint)
 
-> **อัปเดตล่าสุด:** 3 ธ.ค. 2569 เวลา 11:03 น.
+> **อัปเดตล่าสุด:** 3 ธ.ค. 2569 เวลา 12:03 น.
 > **วิธีใช้เมื่อโทเคนหมด / สลับโมเดล / เปิดแชตใหม่:** พิมพ์สั่ง Agent สั้น ๆ ว่า
 > **`"อ่าน docs/WORK_CHECKPOINT.md และเช็ก git status / git branch แล้วทำต่อจากจุดที่ค้าง"`**
 
@@ -15,13 +15,13 @@
 
 ## 1. สถานะล่าสุด ณ ตอนนี้ (Snapshot)
 
-- **Branch ปัจจุบันในเครื่อง:** `feat/paper-dataset-tools` (งาน **V4** — งานเขียนโค้ดชุดสุดท้ายก่อน Code Freeze 5 ธ.ค. เสร็จครบ 25/25 เทสต์แล้ว **รอผู้ใช้ merge เข้า `main`**)
-- **`main` ล่าสุด:** `f7f1689` (รวม `V1`, `V2`, `fix/worker-hang-and-cam-health`, และ `V3` เรียบร้อยแล้ว)
+- **Branch ปัจจุบันในเครื่อง:** `fix/sensor-history-desc` (แก้ตารางประวัติเซ็นเซอร์ 24 ชม. ใน `farm_detail-[id].vue` ให้เรียงจากใหม่ไปเก่า — `nuxi generate` ผ่านแล้ว **รอผู้ใช้ merge เข้า `main`**)
+- **`main` ล่าสุด:** `0959f33` (รวม `V1`, `V2`, `fix/worker-hang-and-cam-health`, `V3`, และ `V4` เรียบร้อยแล้ว)
 - **ไฟล์ในเครื่องที่ตั้งใจไม่ commit (ห้ามลบ/ห้าม stage):** `.claude/launch.json`, `hardware_*.json`, `reference_2026-11-30.csv`
-- **คำสั่งที่ผู้ใช้ต้องรันเพื่อ merge V4 เข้า `main` (ปิดงานโค้ดครบ `V1–V4` ก่อน Code Freeze 5 ธ.ค.):**
+- **คำสั่งที่ผู้ใช้ต้องรันเพื่อ merge เข้า `main`:**
   ```bash
   git switch main
-  git merge --no-edit feat/paper-dataset-tools
+  git merge --no-edit fix/sensor-history-desc
   git push origin main
   ```
 
@@ -35,7 +35,8 @@
 - [x] **งาน `V2` (`feat/repin-and-cow-selector`, `de64491`)** — ปักหมุดแก้ย้อนหลังระดับ 15 วิจาก `collect/` (2-step lazy load), สลับดูวัวหลายตัว (`cowId`), นับ `repin_count` ใน JSON/CSV, ปุ่มลัดใน `CowDayImages` (merge เข้า `main` แล้ว)
 - [x] **แก้เฉพาะกิจ (`fix/worker-hang-and-cam-health`, `e582cbb`)** — กัน `local_vision_worker.js` ค้างเงียบหลังพับฝา Mac/เน็ตสะดุด (HTTP 30s + DB `query_timeout` 45s + `recoverStale` ทุก 5 นาที) + เตือน `CAM ERR`/`CAM NET` ใน `deviceHealth.js` (merge เข้า `main` แล้ว)
 - [x] **งาน `V3` (`fix/consistent-3-postures`, `f7f1689`)** — รวมท่าดื่มน้ำเข้ากับยืนในระดับฝูง (`cameraBehavior.js`, `farmer.js`, `herdExport.js`, `CameraLatestView.vue`, `farm_detail-[id].vue`, `CowDayImages.vue`) ให้ตรงนิยาม 3 ท่าของเปเปอร์ (`นอน / ยืน / กิน`) (merge เข้า `main` แล้ว)
-- [x] **งาน `V4` (`feat/paper-dataset-tools`)** — สร้าง `prepare_annotation_set.js` (สุ่มภาพ Stratified แบบไม่ลำเอียง + แปลงกรอบเป็น YOLO Pre-labels + `classes.txt` + `manifest.csv`) และเพิ่มสถิติความต่อเนื่อง (`continuity`) ใน `videoValidation.js` / `compare_video.js` + 25/25 เทสต์ผ่าน (**รอผู้ใช้ merge เข้า `main`**)
+- [x] **งาน `V4` (`feat/paper-dataset-tools`, `0959f33`)** — สร้าง `prepare_annotation_set.js` (สุ่มภาพ Stratified แบบไม่ลำเอียง + แปลงกรอบเป็น YOLO Pre-labels + `classes.txt` + `manifest.csv`) และเพิ่มสถิติความต่อเนื่อง (`continuity`) ใน `videoValidation.js` / `compare_video.js` (merge เข้า `main` แล้ว)
+- [x] **แก้เฉพาะกิจ (`fix/sensor-history-desc`)** — เรียงตารางประวัติการตรวจวัดจากเซ็นเซอร์ 24 ชม. ใน `farm_detail-[id].vue` จากใหม่ไปเก่า (ล่าสุดอยู่บนสุด โดยไม่กระทบแกนเวลากราฟ) (**รอผู้ใช้ merge เข้า `main`**)
 
 ### ข. ฝั่งฮาร์ดแวร์ & เตรียมหน้างาน (ผู้ใช้ทำควบคู่ — เป้าหมายวันฟาร์ม 6–7 ธ.ค.)
 - [x] **ทดสอบความเสถียรยาวข้ามคืน (รอบภาพ 60 วิ, 2 ธ.ค. 15:22 – 3 ธ.ค. 10:10 รวม 18.8 ชม.)**:

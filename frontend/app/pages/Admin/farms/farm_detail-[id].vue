@@ -2422,10 +2422,10 @@ const silentDurationText = computed(() => {
   return formatGapDuration(Math.max(0, Math.floor((nowTimestamp.value - new Date(last).getTime()) / 60000)))
 })
 
-// ตารางประวัติ: แทรกแถวคั่นตรงช่วงที่ไม่มีข้อมูลเกิน 15 นาที (ลำดับเดียวกับ historyList)
+// ตารางประวัติ: เรียงจากใหม่ไปเก่า (ล่าสุดอยู่บนสุด) และแทรกแถวคั่นตรงช่วงที่ไม่มีข้อมูลเกิน 15 นาที
 const tableRows = computed(() => {
   const out = []
-  const src = historyList.value
+  const src = [...sortedHistory.value].reverse()
   for (let i = 0; i < src.length; i++) {
     const prev = src[i - 1]
     const cur = src[i]
@@ -2437,7 +2437,7 @@ const tableRows = computed(() => {
         out.push({ _gap: true, key: `gap-${lo}`, startAt: new Date(lo + SLOT_MS), endAt: new Date(hi), min: Math.round((hi - lo - SLOT_MS) / 60000) })
       }
     }
-    out.push({ ...cur, _n: src.length - i, key: cur.id || `row-${i}` })
+    out.push({ ...cur, _n: i + 1, key: cur.id || `row-${i}` })
   }
   return out
 })
