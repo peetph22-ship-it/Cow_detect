@@ -53,8 +53,8 @@
     <div class="px-3 py-2.5 bg-black/40 flex flex-wrap items-center justify-between gap-2 text-[11px] border-t border-white/10">
       <div v-if="latest" class="flex flex-wrap items-center gap-1.5">
         <span class="font-bold text-white/90">ในภาพนี้ {{ boxes.length }} ตัว:</span>
-        <span v-for="k in ['lying', 'standing', 'feeding', 'drinking']" :key="k" class="px-1.5 py-0.5 rounded font-bold" :style="{ background: COLOR[k] + '33', color: COLOR[k] }">
-          {{ POSE_TH[k] }} {{ counts[k] }}
+        <span v-for="item in summaryBadges" :key="item.key" class="px-1.5 py-0.5 rounded font-bold" :style="{ background: item.color + '33', color: item.color }">
+          {{ item.text }}
         </span>
       </div>
       <span v-else class="text-white/60">—</span>
@@ -97,6 +97,18 @@ const counts = computed(() => {
   const c = { lying: 0, standing: 0, feeding: 0, drinking: 0 }
   for (const b of boxes.value) { const k = poseKey(b.cls); if (k in c) c[k]++ }
   return c
+})
+// สรุป 3 ท่าหลักตรงตามนิยามเปเปอร์ (รวมท่าดื่มเข้ากับยืน และระบุวงเล็บย่อยเมื่อมีวัวที่รางน้ำ)
+const summaryBadges = computed(() => {
+  const standingTotal = counts.value.standing + counts.value.drinking
+  const standingText = counts.value.drinking > 0
+    ? `ยืน ${standingTotal} (รางน้ำ ${counts.value.drinking})`
+    : `ยืน ${standingTotal}`
+  return [
+    { key: 'lying', color: COLOR.lying, text: `นอน ${counts.value.lying}` },
+    { key: 'standing', color: COLOR.standing, text: standingText },
+    { key: 'feeding', color: COLOR.feeding, text: `กิน ${counts.value.feeding}` }
+  ]
 })
 const targetNote = computed(() => {
   if (!target.value) return null

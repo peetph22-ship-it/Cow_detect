@@ -8,8 +8,9 @@ const { buildHerdCsv, isDate } = require('../app/services/herdExport')
         captured = { sql, p }
         return {
             rows: [
-                { timestamp: new Date('2026-12-07T02:00:15Z'), total_cows_detected: 4, standing_count: 1, lying_count: 3, feeding_count: 0, drinking_count: 0, ai_confidence_avg: 0.8123, temperature_c: 30, humidity_pct: 70, sensor_gap_s: 4 },
-                // ไม่เห็นวัว: % นอนต้องว่าง ไม่ใช่ 0 · ไม่มีค่าเซ็นเซอร์ใกล้ ๆ: THI ว่าง
+                // มีทั้งยืน 1 + ดื่ม 1 + นอน 2 + กิน 0 = 4 ตัว -> ยืน (รวมดื่ม) = 2 (50%), นอน = 2 (50%), กิน = 0 (0%)
+                { timestamp: new Date('2026-12-07T02:00:15Z'), total_cows_detected: 4, standing_count: 1, lying_count: 2, feeding_count: 0, drinking_count: 1, ai_confidence_avg: 0.8123, temperature_c: 30, humidity_pct: 70, sensor_gap_s: 4 },
+                // ไม่เห็นวัว: ช่อง % ทั้ง 3 ท่าต้องว่าง ไม่ใช่ 0 · ไม่มีค่าเซ็นเซอร์ใกล้ ๆ: THI ว่าง
                 { timestamp: new Date('2026-12-07T02:00:30Z'), total_cows_detected: 0, standing_count: 0, lying_count: 0, feeding_count: 0, drinking_count: 0, ai_confidence_avg: null, temperature_c: null, humidity_pct: null, sensor_gap_s: null }
             ]
         }
@@ -22,8 +23,10 @@ const { buildHerdCsv, isDate } = require('../app/services/herdExport')
     assert.ok(out.csv.startsWith('﻿#'), 'BOM + meta line for Excel')
     const lines = out.csv.trim().split('\n')
     assert.strictEqual(lines.length, 4)
-    assert.strictEqual(lines[2], '2026-12-07 09:00:15,4,1,3,0,0,75,0.812,30,70,81.4,4')
-    assert.strictEqual(lines[3], '2026-12-07 09:00:30,0,0,0,0,0,,,,,,')
+    assert.ok(lines[0].includes('3 ท่าหลัก'), 'single # meta line explains 3 merged postures')
+    assert.ok(lines[1].startsWith('เวลา (ไทย),วัวทั้งหมด,นอน,ยืน (รวมดื่ม),กิน,ยืน (โมเดลดิบ),ดื่ม (โมเดลดิบ)'), lines[1])
+    assert.strictEqual(lines[2], '2026-12-07 09:00:15,4,2,2,0,1,1,50,50,0,0.812,30,70,81.4,4')
+    assert.strictEqual(lines[3], '2026-12-07 09:00:30,0,0,0,0,0,0,,,,,,,,')
     // วันที่ผิด
     for (const bad of ['2026-02-30', '7/12/2026', '', undefined]) {
         await assert.rejects(buildHerdCsv('x', bad, query), e => e.status === 400)

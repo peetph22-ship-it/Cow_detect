@@ -110,8 +110,8 @@
 ### Branch
 | branch | สถานะ |
 |---|---|
-| `main` (`de64491`) | **รวมงานหลักครบแล้ว:** `feat/sht40-firmware`, `fw/1.6.4`, `feat/remote-vision`, `fix/vision-worker-claim`, `fix/worker-network`, `fix/herd-no-cow`, `fix/farm-detail-ui`, `feat/cloud-worker`, `chore/agent-tasks-1201` (งาน A–D), `docs/refine-plan-1202`, `fix/audit-admin-and-tracker-1202`, `feat/live-cow-cockpit` (งาน V1), `feat/repin-and-cow-selector` (งาน V2) |
-| `fix/worker-hang-and-cam-health` | กัน `local_vision_worker.js` ค้างเงียบหลัง Mac sleep/เน็ตหลุด (HTTP 30s + DB `query_timeout` 45s + per-item timeout + `recoverStale` ทุก 5 นาที) และเพิ่มคำเตือน `CAM ERR`/`CAM NET` ใน `deviceHealth.js` (23/23 เทสต์ผ่าน) · รอ merge |
+| `main` (`e582cbb`) | **รวมงานหลักครบแล้ว:** `feat/sht40-firmware`, `fw/1.6.4`, `feat/remote-vision`, `fix/vision-worker-claim`, `fix/worker-network`, `fix/herd-no-cow`, `fix/farm-detail-ui`, `feat/cloud-worker`, `chore/agent-tasks-1201` (งาน A–D), `docs/refine-plan-1202`, `fix/audit-admin-and-tracker-1202`, `feat/live-cow-cockpit` (V1), `feat/repin-and-cow-selector` (V2), `fix/worker-hang-and-cam-health` |
+| `fix/consistent-3-postures` | งาน V3: รวมท่าดื่มน้ำเข้ากับยืนในระดับฝูง (`cameraBehavior.js`, `farmer.js`, `herdExport.js`, `CameraLatestView.vue`, `farm_detail-[id].vue`, `CowDayImages.vue`) ให้ตรงนิยาม 3 ท่าของเปเปอร์ + เพิ่ม `docs/WORK_CHECKPOINT.md` (24/24 เทสต์ + `nuxi generate` + ตรวจเบราว์เซอร์ผ่าน) · รอ merge |
 | `docs/refine-plan-1202` | ปรับปรุงแผนปฏิบัติการรายวัน 2–7 ธ.ค., การซิงก์นาฬิกา 4 เรือน, แผนสำรองหน้างาน และอัปเดตเช็กลิสต์ให้ตรงระบบจริง |
 | `exp/imgsz-640` | ผลทดลองขนาดภาพ 640 / conf 0.15 บน `eval_counts.js` (เก็บไว้เทียบย้อนหลัง ไม่เปลี่ยนค่าวันฟาร์ม) |
 | `origin/feature/farmer-senior-ui` (ของเพื่อน) | **ห้าม merge จนกว่าจะรีวิว** (เคยทำ main พังเพราะมี conflict marker ค้าง) |
@@ -167,7 +167,7 @@
 ## 6. สิ่งที่ค้าง — Claude ทำได้ (ไม่ต้องรออุปกรณ์)
 
 1. ~~เอกสารฮาร์ดแวร์ของเปเปอร์~~ ✅ 27 พ.ย.: `docs/paper/CowCare_AI_scope_and_technology.md` เปลี่ยนเป็น SHT40/firmware 1.6.x, แผนผัง `docs/paper/wiring_diagram.svg`, ตาราง BOM (ราคาจริงรอผู้ใช้ เติมที่ช่อง [ต้องเติม]), หัวข้อ 5.5 วิธีประเมินฮาร์ดแวร์ + ร่างภาษาอังกฤษ · ไฟล์ภาพรวมรวมเหลือไฟล์เดียว `docs/COWCARE_PROJECT_MASTER_OVERVIEW.md` (ลบ `PROJECT_OVERVIEW.md`) · สร้าง html/pdf ด้วย `docs/tools/md_to_html.py` · 2 ธ.ค.: สร้าง `docs/paper/CowCare_AI_scope_and_technology.docx` จาก `.md` ด้วย pandoc แล้ว (คง `CowCare_AI_hardware_and_technology.docx` เดิมไว้ให้ผู้ใช้ตัดสินใจลบเอง)
-2. **รวมดื่มน้ำเข้ากับยืน** ในหน้ารวมทั้งฝูงและไฟล์ export (ในหน้าวัวรายตัวทำแล้ว)
+2. ~~รวมดื่มน้ำเข้ากับยืน ในหน้ารวมทั้งฝูงและไฟล์ export~~ ✅ 3 ธ.ค. (งาน V3, `fix/consistent-3-postures`): รวม `standing_merged` ใน `cameraBehavior.js`, `farmer.js`, `herdExport.js`, `CameraLatestView.vue`, `farm_detail-[id].vue`, `CowDayImages.vue` (คง 4 คลาสดิบไว้ใน Model Audit และคอลัมน์โมเดลดิบของ CSV)
 3. ซ่อนการ์ดคำแนะนำเมื่อค่าเซ็นเซอร์เก่า (ไม่บังคับ)
 4. สคริปต์ประมวลผลภาพบนโน้ตบุ๊กแบบออฟไลน์ (ไม่บังคับ สำรองไว้ถ้า Render ช้า)
 5. แบ่ง dataset ฝึก/ทดสอบ — **รอผู้ใช้บอก**

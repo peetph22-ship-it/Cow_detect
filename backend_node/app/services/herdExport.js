@@ -27,8 +27,11 @@ const bkkText = (d) => {
 const num = (v, d = 1) => (v == null || !Number.isFinite(Number(v)) ? null : Number(Number(v).toFixed(d)))
 
 const HEADER = [
-    'เวลา (ไทย)', 'วัวทั้งหมด', 'ยืน', 'นอน', 'กิน', 'ดื่ม',
-    '% นอน (ว่าง = ไม่เห็นวัว)', 'ความมั่นใจเฉลี่ย', 'อุณหภูมิ (°C)', 'ความชื้น (%RH)', 'THI', 'ค่าเซ็นเซอร์ห่างจากภาพ (วินาที)'
+    'เวลา (ไทย)', 'วัวทั้งหมด',
+    'นอน', 'ยืน (รวมดื่ม)', 'กิน',
+    'ยืน (โมเดลดิบ)', 'ดื่ม (โมเดลดิบ)',
+    '% นอน (ว่าง = ไม่เห็นวัว)', '% ยืนรวมดื่ม (ว่าง = ไม่เห็นวัว)', '% กิน (ว่าง = ไม่เห็นวัว)',
+    'ความมั่นใจเฉลี่ย', 'อุณหภูมิ (°C)', 'ความชื้น (%RH)', 'THI', 'ค่าเซ็นเซอร์ห่างจากภาพ (วินาที)'
 ]
 
 // คืน { filename, csv, rows } หรือ throw Error ที่มี .status = 400 ถ้าวันที่ผิด
@@ -54,14 +57,24 @@ const buildHerdCsv = async (farmId, date, query = db.query) => {
     )
     const lines = rows.map(r => {
         const total = Number(r.total_cows_detected) || 0
-        const lyingPct = total > 0 ? num((Number(r.lying_count) / total) * 100) : null
+        const lying = Number(r.lying_count) || 0
+        const standingRaw = Number(r.standing_count) || 0
+        const drinkingRaw = Number(r.drinking_count) || 0
+        const standingMerged = standingRaw + drinkingRaw
+        const feeding = Number(r.feeding_count) || 0
+        const lyingPct = total > 0 ? num((lying / total) * 100) : null
+        const standingMergedPct = total > 0 ? num((standingMerged / total) * 100) : null
+        const feedingPct = total > 0 ? num((feeding / total) * 100) : null
         return [
-            bkkText(r.timestamp), total, r.standing_count, r.lying_count, r.feeding_count, r.drinking_count,
-            lyingPct, num(r.ai_confidence_avg, 3), num(r.temperature_c), num(r.humidity_pct),
+            bkkText(r.timestamp), total,
+            lying, standingMerged, feeding,
+            standingRaw, drinkingRaw,
+            lyingPct, standingMergedPct, feedingPct,
+            num(r.ai_confidence_avg, 3), num(r.temperature_c), num(r.humidity_pct),
             r.temperature_c == null ? null : calcThi(r.temperature_c, r.humidity_pct), r.sensor_gap_s
         ]
     })
-    const meta = `# CowCare AI ผล YOLO ทั้งคอกรายภาพ วันที่ ${date} (เวลาไทย) · ${rows.length} ภาพ · THI สูตร NRC จากค่าเซ็นเซอร์ที่ใกล้เวลาภาพที่สุด (ไม่เกิน 60 วินาที)`
+    const meta = `# CowCare AI ผล YOLO ทั้งคอกรายภาพ วันที่ ${date} (เวลาไทย) · ${rows.length} ภาพ · 3 ท่าหลักรวมดื่มเข้ากับยืนตรงตามเกณฑ์เปเปอร์ (เก็บค่าดิบแยกไว้ในคอลัมน์โมเดลดิบ) · THI สูตร NRC จากค่าเซ็นเซอร์ที่ใกล้เวลาภาพที่สุด (ไม่เกิน 60 วินาที)`
     const csv = '﻿' + [meta, HEADER.join(','), ...lines.map(r => r.map(csvCell).join(','))].join('\n') + '\n'
     return { filename: `herd_${date}.csv`, csv, rows: rows.length }
 }

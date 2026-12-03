@@ -42,6 +42,7 @@ const getCameraBehavior = async (farmId) => {
                    AVG(standing_pct) FILTER (WHERE total_cows_detected > 0) AS standing_pct,
                    AVG(feeding_pct) FILTER (WHERE total_cows_detected > 0) AS feeding_pct,
                    AVG(drinking_pct) FILTER (WHERE total_cows_detected > 0) AS drinking_pct,
+                   AVG(COALESCE(standing_pct, 0) + COALESCE(drinking_pct, 0)) FILTER (WHERE total_cows_detected > 0) AS standing_merged_pct,
                    AVG(cow_comfort_index) FILTER (WHERE total_cows_detected > 0) AS cci,
                    COUNT(*)::int AS images,
                    COUNT(*) FILTER (WHERE total_cows_detected > 0)::int AS images_with_cows
@@ -54,6 +55,11 @@ const getCameraBehavior = async (farmId) => {
     ])
 
     const r = latestRes.rows[0]
+    // รวมท่าดื่มน้ำเข้ากับยืนให้ตรงนิยาม 3 ท่าหลักของเปเปอร์ (นอน / ยืนรวมดื่ม / กิน) โดยคงค่าดิบ 4 คลาสไว้ครบ
+    const standingMergedCount = r ? Number(r.standing_count || 0) + Number(r.drinking_count || 0) : 0
+    const standingMergedPct = r && Number(r.total_cows_detected) > 0
+        ? num((standingMergedCount / Number(r.total_cows_detected)) * 100)
+        : null
     // ภาพที่ถึง server ล่าสุด (รวมภาพที่ server ยุ่ง) หรือผลโมเดลล่าสุด แล้วแต่อันไหนใหม่กว่า
     const lastImageAt = latestOf(r?.timestamp, frames[String(farmId)])
     const cam = cameraStatus(lastImageAt, intervalSec)
@@ -69,11 +75,23 @@ const getCameraBehavior = async (farmId) => {
         latest: r ? {
             timestamp: r.timestamp,
             total: r.total_cows_detected,
-            counts: { standing: r.standing_count, lying: r.lying_count, feeding: r.feeding_count, drinking: r.drinking_count },
+            counts: {
+                standing: r.standing_count,
+                lying: r.lying_count,
+                feeding: r.feeding_count,
+                drinking: r.drinking_count,
+                standing_merged: standingMergedCount
+            },
             // ไม่เห็นวัวในภาพ = ไม่มีสัดส่วน (null) ไม่ใช่ 0%
             pct: r.total_cows_detected > 0
-                ? { standing: num(r.standing_pct), lying: num(r.lying_pct), feeding: num(r.feeding_pct), drinking: num(r.drinking_pct) }
-                : { standing: null, lying: null, feeding: null, drinking: null },
+                ? {
+                    standing: num(r.standing_pct),
+                    lying: num(r.lying_pct),
+                    feeding: num(r.feeding_pct),
+                    drinking: num(r.drinking_pct),
+                    standing_merged: standingMergedPct
+                }
+                : { standing: null, lying: null, feeding: null, drinking: null, standing_merged: null },
             cci: r.total_cows_detected > 0 ? num(r.cow_comfort_index) : null,
             confidence_avg: num(r.ai_confidence_avg, 3)
         } : null,
@@ -84,6 +102,7 @@ const getCameraBehavior = async (farmId) => {
             standing_pct: num(h.standing_pct),
             feeding_pct: num(h.feeding_pct),
             drinking_pct: num(h.drinking_pct),
+            standing_merged_pct: num(h.standing_merged_pct),
             cci: num(h.cci),
             images: h.images,
             images_with_cows: h.images_with_cows

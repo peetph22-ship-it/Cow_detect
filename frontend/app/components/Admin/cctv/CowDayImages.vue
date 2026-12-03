@@ -73,8 +73,8 @@ const props = defineProps({
 const emit = defineEmits(['repin'])
 
 const Admin = `${getNodeApiBase()}/Admin`
-const BEHAVIOR_TH = { lying: 'นอน', standing: 'ยืน', feeding: 'กิน', drinking: 'ดื่มน้ำ', not_visible: 'ไม่เห็นในภาพ' }
-const COLOR = { lying: '#3b82f6', standing: '#f97316', feeding: '#10b981', drinking: '#06b6d4' }
+const BEHAVIOR_TH = { lying: 'นอน', standing: 'ยืน', feeding: 'กิน', drinking: 'ยืน (ดื่มน้ำ)', not_visible: 'ไม่เห็นในภาพ' }
+const COLOR = { lying: '#3b82f6', standing: '#f97316', feeding: '#10b981', drinking: '#f97316' }
 
 const images = ref([])
 const loading = ref(false)

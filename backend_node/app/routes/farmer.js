@@ -296,7 +296,7 @@ router.get('/me', verifyToken, requireFarm, async (req, res) => {
                 minutes_ago: camera.minutes_ago,
                 total: camera.latest?.total ?? null,
                 lying_pct: camera.latest?.pct?.lying ?? null,
-                standing_pct: camera.latest?.pct?.standing ?? null,
+                standing_pct: camera.latest?.pct?.standing_merged ?? camera.latest?.pct?.standing ?? null,
                 cci: camera.latest?.cci ?? null
             } : null
         })

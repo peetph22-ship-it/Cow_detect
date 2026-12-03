@@ -1249,42 +1249,34 @@
             </div>
           </div>
 
-          <!-- Card 3: Posture Breakdown 4 Metrics -->
-          <div class="grid grid-cols-2 gap-2 text-xs">
-            <!-- Standing -->
-            <div class="p-3 rounded-2xl bg-[#F6F7F5] border border-[#E4E8E5] flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <v-icon icon="mdi-walk" size="18" class="text-orange-600" />
-                <span class="font-bold text-[#24433a]">ยืน (Standing)</span>
+          <!-- Card 3: Posture Breakdown 3 Paper Postures (นอน / ยืนรวมที่รางน้ำ / กิน) -->
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <!-- Lying -->
+            <div class="p-3 rounded-2xl bg-[#F6F7F5] border border-[#E4E8E5] flex flex-col gap-1">
+              <div class="flex items-center gap-1.5">
+                <v-icon icon="mdi-sleep" size="16" class="text-blue-600 shrink-0" />
+                <span class="font-bold text-[#24433a] truncate">นอนพัก</span>
               </div>
-              <span class="text-sm font-black text-orange-600 font-mono">{{ fmtBehaviorPct('standing') }}</span>
+              <span class="text-sm font-black text-blue-700 font-mono tabular-nums">{{ fmtBehaviorPct('lying') }}</span>
             </div>
 
-            <!-- Lying -->
-            <div class="p-3 rounded-2xl bg-[#F6F7F5] border border-[#E4E8E5] flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <v-icon icon="mdi-sleep" size="18" class="text-blue-600" />
-                <span class="font-bold text-[#24433a]">นอนพัก (Lying)</span>
+            <!-- Standing (merged with drinking) -->
+            <div class="p-3 rounded-2xl bg-[#F6F7F5] border border-[#E4E8E5] flex flex-col gap-1">
+              <div class="flex items-center gap-1.5">
+                <v-icon icon="mdi-walk" size="16" class="text-orange-600 shrink-0" />
+                <span class="font-bold text-[#24433a] truncate">ยืน</span>
               </div>
-              <span class="text-sm font-black text-blue-700 font-mono">{{ fmtBehaviorPct('lying') }}</span>
+              <span class="text-sm font-black text-orange-600 font-mono tabular-nums">{{ fmtBehaviorPct('standing_merged') }}</span>
+              <span class="text-[10px] text-[#718078] leading-none">รวมที่รางน้ำ</span>
             </div>
 
             <!-- Feeding -->
-            <div class="p-3 rounded-2xl bg-[#F6F7F5] border border-[#E4E8E5] flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <v-icon icon="mdi-food-apple-outline" size="18" class="text-emerald-600" />
-                <span class="font-bold text-[#24433a]">กินอาหาร</span>
+            <div class="p-3 rounded-2xl bg-[#F6F7F5] border border-[#E4E8E5] flex flex-col gap-1">
+              <div class="flex items-center gap-1.5">
+                <v-icon icon="mdi-food-apple-outline" size="16" class="text-emerald-600 shrink-0" />
+                <span class="font-bold text-[#24433a] truncate">กินอาหาร</span>
               </div>
-              <span class="text-sm font-black text-emerald-700 font-mono">{{ fmtBehaviorPct('feeding') }}</span>
-            </div>
-
-            <!-- Drinking -->
-            <div class="p-3 rounded-2xl bg-[#F6F7F5] border border-[#E4E8E5] flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <v-icon icon="mdi-water" size="18" class="text-cyan-600" />
-                <span class="font-bold text-[#24433a]">ดื่มน้ำ</span>
-              </div>
-              <span class="text-sm font-black text-cyan-700 font-mono">{{ fmtBehaviorPct('drinking') }}</span>
+              <span class="text-sm font-black text-emerald-700 font-mono tabular-nums">{{ fmtBehaviorPct('feeding') }}</span>
             </div>
           </div>
 
@@ -1737,7 +1729,14 @@ const liveCciScore = computed(() => {
 
 const fmtBehaviorPct = (key) => {
   const latest = cameraBehavior.value?.latest
-  if (!latest || latest.pct?.[key] == null) return '—'
+  if (!latest || Number(latest.total) <= 0) return '—'
+  if (key === 'standing_merged') {
+    const pct = latest.pct?.standing_merged ?? (latest.pct?.standing != null ? Number(latest.pct.standing) + Number(latest.pct.drinking || 0) : null)
+    if (pct == null) return '—'
+    const cnt = latest.counts?.standing_merged ?? ((latest.counts?.standing ?? 0) + (latest.counts?.drinking ?? 0))
+    return `${Math.round(pct)}% (${cnt})`
+  }
+  if (latest.pct?.[key] == null) return '—'
   return `${Math.round(latest.pct[key])}% (${latest.counts?.[key] ?? 0})`
 }
 
