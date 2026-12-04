@@ -252,6 +252,7 @@ node backend_node/scripts/prepare_annotation_set.js --in backend/training_archiv
 # ส่งออกฐานข้อมูลเป็น CSV ตารางละไฟล์ (อ่านอย่างเดียว ไม่มีตารางผู้ใช้/คีย์/รหัสผ่าน) ไปใช้เครื่องอื่น เช่น Windows ที่มีการ์ดจอ
 node backend_node/scripts/export_database.js                                       # ทั้งหมด → backend/training_archive/db_export/<เวลา>/
 node backend_node/scripts/export_database.js --since 2026-12-06 --until 2026-12-07   # เฉพาะช่วงวัน (เวลาไทย)
+# ในโฟลเดอร์ที่ได้มี README.md = คู่มือสำหรับคนรับไฟล์ (ต้นฉบับ docs/DB_EXPORT_GUIDE.md: เปิดด้วย pandas, เวลา UTC, เทรน YOLO บน Windows + CUDA)
 ```
 
 | ตัวแปร (`backend_node/.env`) | ค่าเริ่มต้น | คำอธิบาย |

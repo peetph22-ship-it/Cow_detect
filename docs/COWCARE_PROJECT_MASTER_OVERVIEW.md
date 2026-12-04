@@ -139,7 +139,7 @@
 
 - แก้ schema = ไฟล์ใน `backend_node/migrations/` แล้วรันเองใน Supabase SQL Editor (Claude ตรวจแบบอ่านอย่างเดียว)
 - 27 พ.ย. 2569 ลบ 6 ตารางที่ไม่มีโค้ดใช้: `tb_alerts`, `tb_ai_advices`, `tb_thi_forecasts`, `tb_behavior_logs`, `behavior_logs`, `tb_farmer_daily_actions` (migration `20261127_query_indexes_and_drop_unused.sql`)
-- Storage: bucket `models` (ไฟล์ YOLO ~78 MB) และ `camera-samples` (ภาพตัวอย่าง/ภาพที่เก็บทุกภาพ/คิว `pending/` รอโน้ตบุ๊ก) · แผนฟรี 1 GB → ดึงภาพลงเครื่องแล้วลบด้วย `download_collected.js` / `free_collected.js` · ข้อมูลในตารางส่งออกเป็น CSV ด้วย `export_database.js` (อ่านอย่างเดียว ไม่มีตารางผู้ใช้/คีย์/รหัสผ่าน)
+- Storage: bucket `models` (ไฟล์ YOLO ~78 MB) และ `camera-samples` (ภาพตัวอย่าง/ภาพที่เก็บทุกภาพ/คิว `pending/` รอโน้ตบุ๊ก) · แผนฟรี 1 GB → ดึงภาพลงเครื่องแล้วลบด้วย `download_collected.js` / `free_collected.js` · ข้อมูลในตารางส่งออกเป็น CSV ด้วย `export_database.js` (อ่านอย่างเดียว ไม่มีตารางผู้ใช้/คีย์/รหัสผ่าน · คู่มือคนรับไฟล์ `docs/DB_EXPORT_GUIDE.md` ติดไปในโฟลเดอร์ส่งออกเป็น README.md)
 
 ## 🔗 9. Endpoint หลัก
 

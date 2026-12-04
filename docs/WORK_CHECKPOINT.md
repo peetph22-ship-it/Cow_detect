@@ -15,13 +15,13 @@
 
 ## 1. สถานะล่าสุด ณ ตอนนี้ (Snapshot)
 
-- **Branch ปัจจุบันในเครื่อง:** `feat/db-export-1204` (สคริปต์ส่งออกฐานข้อมูลเป็น CSV `export_database.js` — **รอผู้ใช้ merge**)
-- **`main` ล่าสุด:** `65286b1` (แก้ข้อความ SHT20 → SHT40 แล้ว Render deploy แล้ว)
+- **Branch ปัจจุบันในเครื่อง:** `docs/db-export-guide-1204` (คู่มือ `docs/DB_EXPORT_GUIDE.md` สำหรับเพื่อนที่รับไฟล์ไปใช้บน Windows — **รอผู้ใช้ merge**)
+- **`main` ล่าสุด:** `ce08bf1` (สคริปต์ส่งออกฐานข้อมูล `export_database.js`)
 - **ไฟล์ในเครื่องที่ตั้งใจไม่ commit (ห้ามลบ/ห้าม stage):** `.claude/launch.json`, `hardware_*.json`, `reference_2026-11-30.csv`
 - **คำสั่งที่ผู้ใช้ต้องรันเพื่อ merge เข้า `main`:**
   ```bash
   git switch main
-  git merge --no-edit feat/db-export-1204
+  git merge --no-edit docs/db-export-guide-1204
   git push origin main
   ```
 

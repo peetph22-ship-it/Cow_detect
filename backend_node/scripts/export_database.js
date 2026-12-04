@@ -11,6 +11,7 @@
  * ตารางอ้างอิง (ฟาร์ม อุปกรณ์ วัว กล้อง) ส่งออกทั้งหมดเสมอ
  * ปลายทางเริ่มต้น: backend/training_archive/db_export/<เวลาที่รัน>/ (อยู่ใน .gitignore)
  * ได้ <ตาราง>.csv (UTF-8 มี BOM, เวลาเป็น ISO UTC, jsonb เป็นข้อความ JSON) + manifest.json (จำนวนแถว ชนิดคอลัมน์)
+ * + README.md (สำเนา docs/DB_EXPORT_GUIDE.md คู่มือสำหรับคนที่รับไฟล์ไปใช้)
  * ไม่ส่งออก: ตารางผู้ใช้/สมาชิกฟาร์ม และคอลัมน์คีย์ รหัสผ่าน URL กล้อง ที่อยู่ เบอร์โทร (ดู scripts/lib/dbExport.js)
  * ภาพจากโหมดเก็บภาพไม่อยู่ในฐานข้อมูล ใช้ scripts/download_collected.js แยก
  * ต้องมี backend_node/.env (DATABASE_URL)
@@ -93,6 +94,7 @@ const main = async () => {
             console.log(`${table.padEnd(30)} ${String(count).padStart(7)} แถว`)
         }
         fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
+        fs.copyFileSync(path.join(__dirname, '..', '..', 'docs', 'DB_EXPORT_GUIDE.md'), path.join(outDir, 'README.md'))
         console.log(`\nบันทึกที่ ${outDir}`)
         console.log(`ไม่ส่งออก: ${[...SKIP_TABLES].join(', ')} และคอลัมน์คีย์/รหัสผ่าน/ที่อยู่ (ดู manifest.json)`)
     })

@@ -194,7 +194,7 @@
 | รายงานซ้อม (ภาพครบไหม ประมวลผลกี่วิ) | `rehearsal_report.js` |
 | หลักฐานฮาร์ดแวร์ (uptime, ความครบ, heater) — ใช้ `--json` เก็บผล | `hardware_report.js` |
 | ดึงภาพที่เก็บไว้ลงเครื่อง | `download_collected.js` |
-| ส่งออกฐานข้อมูลเป็น CSV ไปเครื่องอื่น (อ่านอย่างเดียว ไม่มีตารางผู้ใช้/คีย์) | `export_database.js` |
+| ส่งออกฐานข้อมูลเป็น CSV ไปเครื่องอื่น (อ่านอย่างเดียว ไม่มีตารางผู้ใช้/คีย์) | `export_database.js` (คู่มือคนรับไฟล์: `docs/DB_EXPORT_GUIDE.md`) |
 | ลบภาพบน Storage **หลังตรวจสำเนาแล้วเท่านั้น** | `free_collected.js` |
 | เทียบกับวิดีโอ ตามรอบถ่าย | `compare_video.js` (+ `docs/templates/video_annotation_template.csv`) |
 | เทียบเซ็นเซอร์กับเครื่องอ้างอิง | `compare_sensor.js` (+ `docs/templates/reference_readings_template.csv`) |

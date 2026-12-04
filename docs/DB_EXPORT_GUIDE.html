@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คู่มือใช้ข้อมูล CowCare AI บนเครื่องอื่น (Windows + การ์ดจอ)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: เอกสารคอลัมน์เดียว ส่วนไทยสำหรับอาจารย์ + ส่วนอังกฤษสำหรับคัดลอกลง paper */
+:root {
+  --bg: #f5f6f3; --paper: #ffffff; --ink: #18241f; --muted: #56655e; --line: #dde3dc;
+  --accent: #2f6b55; --accent-soft: #e5efe9; --todo-bg: #fdf3dc; --todo-ink: #7a5208;
+  --code-bg: #eef1ec;
+  --f-display: "Anuphan", "IBM Plex Sans Thai", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg:#121815; --paper:#19211d; --ink:#e6ece8; --muted:#9fb0a7; --line:#2c3832; --accent:#7fc4a5; --accent-soft:#213229; --todo-bg:#2f2614; --todo-ink:#f0c97a; --code-bg:#222c27; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg:#121815; --paper:#19211d; --ink:#e6ece8; --muted:#9fb0a7; --line:#2c3832; --accent:#7fc4a5; --accent-soft:#213229; --todo-bg:#2f2614; --todo-ink:#f0c97a; --code-bg:#222c27; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.75;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; }
+main { max-width: 880px; margin: 0 auto; display: grid; gap: 24px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; line-height: 1.35; margin: 0; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); } h2 { font-size: 1.4rem; } h3 { font-size: 1.1rem; margin-top: 6px; }
+p { margin: 0; }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 22px clamp(16px, 4vw, 30px); display: grid; gap: 12px; min-width: 0; }
+.eyebrow { font-family: var(--f-mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.lede { color: var(--muted); max-width: 68ch; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: .92rem; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--f-display); font-weight: 600; background: var(--accent-soft); }
+tr:last-child td { border-bottom: 0; }
+code { font-family: var(--f-mono); font-size: .85em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.todo { background: var(--todo-bg); color: var(--todo-ink); font-weight: 600; padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+.formula { font-family: var(--f-mono); background: var(--code-bg); padding: 10px 14px; border-radius: 8px; overflow-x: auto; font-size: .9rem; }
+.en { font-family: var(--f-body); }
+.en p, .en li { max-width: 72ch; }
+pre.mermaid { background: var(--paper); margin: 0; overflow-x: auto; text-align: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; font-size: .95rem; }
+footer { color: var(--muted); font-size: .85rem; text-align: center; }
+nav ol { columns: 2; column-gap: 28px; } @media (max-width: 560px) { nav ol { columns: 1; } }
+nav a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+nav a:hover, nav a:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+.flow { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; font-family:var(--f-display); font-size:.92rem; }
+.flow span:not([aria-hidden]) { background:var(--accent-soft); border-radius:99px; padding:3px 12px; }
+.flow span[aria-hidden] { color:var(--muted); }
+th.r, td.r { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+tr.total td { font-weight:700; border-top:2px solid var(--line); }
+tr.muted td { color:var(--muted); }
+details.spec { border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+details.spec summary { cursor:pointer; font-family:var(--f-display); font-weight:600; }
+details.spec ul { margin-top:8px; font-size:.92rem; }
+ol.refs { gap: 6px; } ol.refs li { font-size: .9rem; } ol.refs a { color: var(--accent); word-break: break-all; }
+
+img { max-width: 100%; height: auto; background: #fff; border-radius: 8px; }
+figure { margin: 0; display: grid; gap: 6px; } figcaption { color: var(--muted); font-size: .85rem; }
+blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; }
+@media print { body { background: #fff; padding: 0; } section { break-inside: auto; } nav { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<header style="display:grid;gap:10px">
+  <h1>คู่มือใช้ข้อมูล CowCare AI บนเครื่องอื่น (Windows + การ์ดจอ)</h1>
+<p>คู่มือนี้สำหรับคนที่ได้รับไฟล์ข้อมูล CowCare AI ไปวิเคราะห์หรือเทรนโมเดลบนเครื่องของตัวเอง ไม่ต้องมีรหัสหรือคีย์ฐานข้อมูล ไม่ต้องต่ออินเทอร์เน็ตเข้าระบบจริง ใช้แค่ไฟล์ที่ได้รับ</p>
+<blockquote>
+<p>ไฟล์นี้ถูกคัดลอกไปไว้ในทุกโฟลเดอร์ที่ส่งออก (ชื่อ <code>README.md</code>) อ่านต้นฉบับได้ที่ <code>docs/DB_EXPORT_GUIDE.md</code> ใน repo</p>
+</blockquote>
+<hr />
+
+</header>
+<nav aria-label="สารบัญ"><section>
+  <h2 style="font-size:1.05rem">สารบัญ</h2>
+  <ol><li><a href="#s1">1. ได้อะไรมาบ้าง</a></li><li><a href="#s2">2. เรื่องที่ต้องรู้ก่อนเปิดไฟล์</a></li><li><a href="#s3">3. ติดตั้งบน Windows (ครั้งเดียว)</a></li><li><a href="#s4">4. ตัวอย่างใช้งานด้วย Python</a></li><li><a href="#s5">5. ถ้าจะเทรนโมเดล YOLO ด้วยการ์ดจอ</a></li><li><a href="#s6">6. ห้ามทำ</a></li><li><a href="#s7">7. สำหรับเจ้าของโปรเจกต์: วิธีส่งออก</a></li></ol>
+</section></nav>
+<section id="s1">
+<h2 id="ไดอะไรมาบาง">1. ได้อะไรมาบ้าง</h2>
+<p>โฟลเดอร์ชื่อเวลาที่ส่งออก เช่น <code>20261204_1350/</code> (ปี เดือน วัน _ ชั่วโมง นาที เวลาไทย) ข้างในมี</p>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>ไฟล์</th>
+<th>มีอะไร</th>
+<th>ความถี่</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tb_sensor_readings.csv</code></td>
+<td>อุณหภูมิ (<code>temperature_c</code>) ความชื้น (<code>humidity_pct</code>) และ THI (<code>thi</code>) จากเซ็นเซอร์ SHT40</td>
+<td>ทุก 15 วินาที</td>
+</tr>
+<tr>
+<td><code>cctv_behavior_telemetry.csv</code></td>
+<td>ผล YOLO ต่อภาพ: จำนวนวัวนอน/ยืน/กิน/ดื่มน้ำ (<code>*_count</code>) และกรอบวัวทุกตัว (<code>detections</code> เป็น JSON)</td>
+<td>ทุกภาพที่ประมวลผล</td>
+</tr>
+<tr>
+<td><code>tb_camera_frames.csv</code></td>
+<td>ภาพที่กล่องส่งขึ้นไป: เวลา ขนาด และสถานะ</td>
+<td>ทุก 15 วินาที</td>
+</tr>
+<tr>
+<td><code>tb_device_heartbeats.csv</code></td>
+<td>สุขภาพกล่อง: สัญญาณ Wi-Fi, หน่วยความจำ, เวลาทำงาน, คิวค้างส่ง (<code>health</code> เป็น JSON)</td>
+<td>ประมาณทุก 5 นาที</td>
+</tr>
+<tr>
+<td><code>tb_cow_behavior_observations.csv</code></td>
+<td>ท่าทางของวัวเป้าหมาย 1 ตัว (ถ้ามีการเลือกวัว)</td>
+<td>ทุกภาพ</td>
+</tr>
+<tr>
+<td><code>tb_farm_daily_summaries.csv</code></td>
+<td>สรุป THI รายวัน</td>
+<td>วันละแถว</td>
+</tr>
+<tr>
+<td><code>tb_farms.csv</code>, <code>tb_devices.csv</code>, <code>tb_cows.csv</code>, <code>cctv_cameras.csv</code></td>
+<td>ข้อมูลอ้างอิง (ฟาร์ม กล่อง วัว กล้อง)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>manifest.json</code></td>
+<td>จำนวนแถวและชนิดของทุกคอลัมน์ ช่วงเวลาที่ส่งออก</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>ตารางเชื่อมกันด้วย id เช่น <code>id_farms</code>, <code>id_devices</code> (เป็น UUID)</p>
+<p><strong>ไม่มีในไฟล์ (ตั้งใจตัดออก):</strong> บัญชีผู้ใช้ รายชื่อสมาชิกฟาร์ม คีย์อุปกรณ์ รหัสผ่านและ URL กล้อง ที่อยู่ เบอร์โทร พิกัดฟาร์ม <strong>ไม่มีภาพในไฟล์ชุดนี้:</strong> ภาพส่งแยกเป็นอีกโฟลเดอร์ (ดูข้อ 5)</p>
+<hr />
+</section>
+<section id="s2">
+<h2 id="เรองทตองรกอนเปดไฟล">2. เรื่องที่ต้องรู้ก่อนเปิดไฟล์</h2>
+<ol type="1">
+<li><strong>เวลาในไฟล์เป็น UTC</strong> (ลงท้าย <code>Z</code>) <strong>บวก 7 ชั่วโมง = เวลาไทย</strong> เช่น <code>2026-12-07T00:00:00.000Z</code> = 7 ธ.ค. 07:00 น.</li>
+<li><strong>อย่าเปิดแล้วบันทึกทับด้วย Excel</strong> Excel ภาษาไทยอาจแปลงเวลาเป็นพุทธศักราชหรือตัดวินาทีทิ้ง ถ้าอยากดูเฉย ๆ ใช้ Google Sheets (ปิดการแปลงข้อความเป็นตัวเลข/วันที่ตอนนำเข้า) ถ้าจะวิเคราะห์ใช้ Python</li>
+<li>ไฟล์เป็น UTF-8 มี BOM อ่านด้วย <code>encoding="utf-8-sig"</code></li>
+<li>ช่องว่าง = ไม่มีค่า (NULL)</li>
+<li>คอลัมน์ <code>detections</code>, <code>health</code>, <code>state</code>, <code>seed_box</code> เป็นข้อความ JSON ต้องแปลงก่อนใช้ (ดูข้อ 4)</li>
+</ol>
+<hr />
+</section>
+<section id="s3">
+<h2 id="ตดตงบน-windows-ครงเดยว">3. ติดตั้งบน Windows (ครั้งเดียว)</h2>
+<ol type="1">
+<li><p>ติดตั้ง Python 3.11 หรือใหม่กว่าจาก python.org (ติ๊ก <strong>Add Python to PATH</strong> ตอนติดตั้ง)</p></li>
+<li><p>เปิด PowerShell แล้วรัน</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>pip install pandas matplotlib jupyter</span></code></pre></div></li>
+<li><p>แตกไฟล์ zip ไว้ที่ เช่น <code>C:\cowcare\20261204_1350\</code></p></li>
+</ol>
+<hr />
+</section>
+<section id="s4">
+<h2 id="ตวอยางใชงานดวย-python">4. ตัวอย่างใช้งานด้วย Python</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> json</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>d <span class="op">=</span> <span class="vs">r&quot;C:</span><span class="er">\</span><span class="vs">cowcare</span><span class="ch">\202</span><span class="vs">61204_1350&quot;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> load(name, time_col<span class="op">=</span><span class="va">None</span>):</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    df <span class="op">=</span> pd.read_csv(<span class="vs">fr&quot;</span><span class="sc">{</span>d<span class="sc">}</span><span class="ch">\{</span><span class="vs">name</span><span class="er">}</span><span class="dv">.</span><span class="vs">csv&quot;</span>, encoding<span class="op">=</span><span class="st">&quot;utf-8-sig&quot;</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> time_col:</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>        df[time_col] <span class="op">=</span> pd.to_datetime(df[time_col], utc<span class="op">=</span><span class="va">True</span>).dt.tz_convert(<span class="st">&quot;Asia/Bangkok&quot;</span>)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> df</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="co"># อุณหภูมิ ความชื้น THI</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> load(<span class="st">&quot;tb_sensor_readings&quot;</span>, <span class="st">&quot;recorded_at&quot;</span>)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(s[[<span class="st">&quot;temperature_c&quot;</span>, <span class="st">&quot;humidity_pct&quot;</span>, <span class="st">&quot;thi&quot;</span>]].describe())</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="co"># THI เฉลี่ยรายชั่วโมง (เวลาไทย)</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>hourly <span class="op">=</span> s.set_index(<span class="st">&quot;recorded_at&quot;</span>)[<span class="st">&quot;thi&quot;</span>].resample(<span class="st">&quot;1h&quot;</span>).mean()</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>hourly.plot(title<span class="op">=</span><span class="st">&quot;THI รายชั่วโมง&quot;</span>)</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="co"># ผล YOLO: จำนวนวัวแต่ละท่าต่อภาพ</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> load(<span class="st">&quot;cctv_behavior_telemetry&quot;</span>, <span class="st">&quot;timestamp&quot;</span>)</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(t[[<span class="st">&quot;total_cows_detected&quot;</span>, <span class="st">&quot;lying_count&quot;</span>, <span class="st">&quot;standing_count&quot;</span>, <span class="st">&quot;feeding_count&quot;</span>]].describe())</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="co"># กรอบวัวในภาพ (JSON)</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>t[<span class="st">&quot;detections&quot;</span>] <span class="op">=</span> t[<span class="st">&quot;detections&quot;</span>].<span class="bu">apply</span>(<span class="kw">lambda</span> x: json.loads(x) <span class="cf">if</span> <span class="bu">isinstance</span>(x, <span class="bu">str</span>) <span class="cf">else</span> <span class="va">None</span>)</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(t[<span class="st">&quot;detections&quot;</span>].dropna().iloc[<span class="dv">0</span>])</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="co"># สุขภาพกล่อง: สัญญาณ Wi-Fi และหน่วยความจำ</span></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>h <span class="op">=</span> load(<span class="st">&quot;tb_device_heartbeats&quot;</span>, <span class="st">&quot;received_at&quot;</span>)</span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>health <span class="op">=</span> pd.json_normalize(h[<span class="st">&quot;health&quot;</span>].<span class="bu">apply</span>(json.loads))</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(health[[<span class="st">&quot;rssi&quot;</span>, <span class="st">&quot;free_heap&quot;</span>, <span class="st">&quot;uptime_s&quot;</span>, <span class="st">&quot;queue&quot;</span>]].describe())</span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="co"># จับคู่ THI กับพฤติกรรม: เอาค่าเซ็นเซอร์ที่ใกล้ภาพที่สุดภายใน 30 วินาที</span></span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>m <span class="op">=</span> pd.merge_asof(t.sort_values(<span class="st">&quot;timestamp&quot;</span>), s.sort_values(<span class="st">&quot;recorded_at&quot;</span>),</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>                  left_on<span class="op">=</span><span class="st">&quot;timestamp&quot;</span>, right_on<span class="op">=</span><span class="st">&quot;recorded_at&quot;</span>,</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>                  tolerance<span class="op">=</span>pd.Timedelta(<span class="st">&quot;30s&quot;</span>), direction<span class="op">=</span><span class="st">&quot;nearest&quot;</span>)</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(m[[<span class="st">&quot;timestamp&quot;</span>, <span class="st">&quot;thi&quot;</span>, <span class="st">&quot;lying_count&quot;</span>, <span class="st">&quot;standing_count&quot;</span>]].head())</span></code></pre></div>
+<p>ถ้าไม่ถนัดเขียนสคริปต์ รัน <code>jupyter notebook</code> แล้ววางโค้ดทีละส่วน</p>
+<hr />
+</section>
+<section id="s5">
+<h2 id="ถาจะเทรนโมเดล-yolo-ดวยการดจอ">5. ถ้าจะเทรนโมเดล YOLO ด้วยการ์ดจอ</h2>
+<p>ไฟล์ CSV ชุดนี้ไม่พอสำหรับเทรน ต้องมี <strong>ภาพ</strong> และ <strong>ป้ายกำกับ (label)</strong> ด้วย</p>
+<h3 id="ของทตองไดรบจากเจาของโปรเจกต">5.1 ของที่ต้องได้รับจากเจ้าของโปรเจกต์</h3>
+<ul>
+<li><strong>ภาพจากฟาร์ม:</strong> โฟลเดอร์จาก <code>download_collected.js</code> (ภาพ <code>.jpg</code> + ผล YOLO <code>.json</code> + <code>index.csv</code> ต่อวัน ประมาณ 300 MB/วัน)</li>
+<li><strong>ชุดภาพที่ติดป้ายแล้ว:</strong> จาก <code>prepare_annotation_set.js</code> (ภาพที่สุ่มมา + ไฟล์ป้าย YOLO <code>.txt</code>) หลังตรวจแก้กรอบแล้ว</li>
+</ul>
+<h3 id="เตรยมเครอง">5.2 เตรียมเครื่อง</h3>
+<ol type="1">
+<li><p>ติดตั้ง Git แล้ว clone repo ของโปรเจกต์ (ได้ไฟล์โมเดล <code>backend/app/weights/yolo26m.pt</code>, <code>best1.pt</code> และชุดข้อมูลตั้งต้นใน <code>backend/training_archive/</code> มาด้วย)</p></li>
+<li><p>ติดตั้ง PyTorch แบบ CUDA ตามรุ่นการ์ดจอ (เลือกคำสั่งที่ pytorch.org) แล้ว</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>pip install ultralytics</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>python <span class="op">-</span>c <span class="st">&quot;import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))&quot;</span></span></code></pre></div>
+<p>ต้องขึ้น <code>True</code> และชื่อการ์ดจอ ถ้าขึ้น <code>False</code> แปลว่าติดตั้ง PyTorch ผิดรุ่น</p></li>
+</ol>
+<h3 id="เทรน">5.3 เทรน</h3>
+<p>สคริปต์ <code>backend/training_archive/train.py</code> ตั้งค่าเริ่มต้นไว้สำหรับ Mac (<code>mps</code>) บน Windows ให้บอกว่าใช้การ์ดจอใบแรก</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cd</span> <span class="op">&lt;</span>โฟลเดอร์ repo<span class="op">&gt;</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="va">$env</span><span class="op">:</span><span class="va">YOLO_DEVICE</span> <span class="op">=</span> <span class="st">&quot;0&quot;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>python backend\training_archive\train<span class="op">.</span><span class="fu">py</span></span></code></pre></div>
+<ul>
+<li>ผลลัพธ์อยู่ที่ <code>backend\app\weights\cow_behavior_yolo26m\</code> และ <code>best1.pt</code> จะถูกเขียนทับ</li>
+<li>ถ้าการ์ดจอหน่วยความจำไม่พอ (ขึ้น <code>CUDA out of memory</code>) ลด <code>batch=16</code> ใน <code>train.py</code> เป็น 8 หรือ 4</li>
+<li>ส่ง <code>best.pt</code> และโฟลเดอร์ผล (กราฟ <code>results.png</code>, <code>confusion_matrix.png</code>) กลับให้เจ้าของโปรเจกต์ เขาจะแปลงเป็น ONNX และวัดผลด้วย <code>eval_counts.js</code> เอง</li>
+</ul>
+<p><strong>ข้อควรระวังเรื่องตัวเลข:</strong> ตัวเลขที่จะเขียนลงเปเปอร์ต้องได้จากสคริปต์ใน repo ที่รันซ้ำได้ ถ้าวัดผลด้วยวิธีอื่นบนเครื่องตัวเอง ให้จดคำสั่งและค่าที่ตั้งไว้ทั้งหมดส่งกลับมาด้วย</p>
+<hr />
+</section>
+<section id="s6">
+<h2 id="หามทำ">6. ห้ามทำ</h2>
+<ul>
+<li>ห้ามส่งต่อไฟล์ให้คนนอกทีม (เป็นข้อมูลฟาร์มจริง)</li>
+<li>ห้ามแก้ไฟล์ CSV ต้นฉบับ ถ้าจะแก้ให้คัดลอกออกมาก่อน</li>
+<li>ไม่ต้องขอรหัสฐานข้อมูล ทุกอย่างที่ต้องใช้อยู่ในไฟล์แล้ว ถ้าข้อมูลไม่พอให้ขอให้เจ้าของโปรเจกต์ส่งออกใหม่ (เลือกช่วงวันได้)</li>
+</ul>
+<hr />
+</section>
+<section id="s7">
+<h2 id="สำหรบเจาของโปรเจกต-วธสงออก">7. สำหรับเจ้าของโปรเจกต์: วิธีส่งออก</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> backend_node/scripts/export_database.js                                        <span class="co"># ทั้งหมด</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> backend_node/scripts/export_database.js <span class="at">--since</span> 2026-12-06 <span class="at">--until</span> 2026-12-07   <span class="co"># เฉพาะช่วงวัน (เวลาไทย)</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> backend/training_archive/db_export <span class="kw">&amp;&amp;</span> <span class="fu">zip</span> <span class="at">-r</span> cowcare_db_<span class="op">&lt;</span>เวลา<span class="op">&gt;</span>.zip <span class="op">&lt;</span>เวลา<span class="op">&gt;</span>          <span class="co"># บีบอัดส่ง</span></span></code></pre></div>
+</section>
+<footer>สร้างจาก DB_EXPORT_GUIDE.md ด้วย docs/tools/md_to_html.py</footer>
+</main>
+
+</body>
+</html>
