@@ -15,13 +15,13 @@
 
 ## 1. สถานะล่าสุด ณ ตอนนี้ (Snapshot)
 
-- **Branch ปัจจุบันในเครื่อง:** `fix/sht40-text-1204` (ข้อความหน้าเว็บ SHT20 → SHT40 + ย้ายเครื่องมือ RS485 ไป archive — **รอผู้ใช้ merge + Render deploy**)
-- **`main` ล่าสุด:** `971c9e7` (รวมการย้ายเอกสารไป archive แล้ว)
+- **Branch ปัจจุบันในเครื่อง:** `feat/db-export-1204` (สคริปต์ส่งออกฐานข้อมูลเป็น CSV `export_database.js` — **รอผู้ใช้ merge**)
+- **`main` ล่าสุด:** `65286b1` (แก้ข้อความ SHT20 → SHT40 แล้ว Render deploy แล้ว)
 - **ไฟล์ในเครื่องที่ตั้งใจไม่ commit (ห้ามลบ/ห้าม stage):** `.claude/launch.json`, `hardware_*.json`, `reference_2026-11-30.csv`
 - **คำสั่งที่ผู้ใช้ต้องรันเพื่อ merge เข้า `main`:**
   ```bash
   git switch main
-  git merge --no-edit fix/sht40-text-1204
+  git merge --no-edit feat/db-export-1204
   git push origin main
   ```
 

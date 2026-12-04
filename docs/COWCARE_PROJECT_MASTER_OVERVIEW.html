@@ -304,7 +304,7 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 <ul>
 <li>แก้ schema = ไฟล์ใน <code>backend_node/migrations/</code> แล้วรันเองใน Supabase SQL Editor (Claude ตรวจแบบอ่านอย่างเดียว)</li>
 <li>27 พ.ย. 2569 ลบ 6 ตารางที่ไม่มีโค้ดใช้: <code>tb_alerts</code>, <code>tb_ai_advices</code>, <code>tb_thi_forecasts</code>, <code>tb_behavior_logs</code>, <code>behavior_logs</code>, <code>tb_farmer_daily_actions</code> (migration <code>20261127_query_indexes_and_drop_unused.sql</code>)</li>
-<li>Storage: bucket <code>models</code> (ไฟล์ YOLO ~78 MB) และ <code>camera-samples</code> (ภาพตัวอย่าง/ภาพที่เก็บทุกภาพ/คิว <code>pending/</code> รอโน้ตบุ๊ก) · แผนฟรี 1 GB → ดึงภาพลงเครื่องแล้วลบด้วย <code>download_collected.js</code> / <code>free_collected.js</code></li>
+<li>Storage: bucket <code>models</code> (ไฟล์ YOLO ~78 MB) และ <code>camera-samples</code> (ภาพตัวอย่าง/ภาพที่เก็บทุกภาพ/คิว <code>pending/</code> รอโน้ตบุ๊ก) · แผนฟรี 1 GB → ดึงภาพลงเครื่องแล้วลบด้วย <code>download_collected.js</code> / <code>free_collected.js</code> · ข้อมูลในตารางส่งออกเป็น CSV ด้วย <code>export_database.js</code> (อ่านอย่างเดียว ไม่มีตารางผู้ใช้/คีย์/รหัสผ่าน)</li>
 </ul>
 </section>
 <section id="s9">
