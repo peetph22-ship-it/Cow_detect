@@ -1,6 +1,6 @@
 # 📌 สมุดเช็กสถานะงานต่อเนื่อง + ภาพรวมแผนโครงการ (Work Checkpoint)
 
-> **อัปเดตล่าสุด:** 4 ธ.ค. 2569 เวลา 01:30 น.
+> **อัปเดตล่าสุด:** 4 ธ.ค. 2569
 > **วิธีใช้เมื่อโทเคนหมด / สลับโมเดล / เปิดแชตใหม่:** พิมพ์สั่ง Agent สั้น ๆ ว่า
 > **`"อ่าน docs/WORK_CHECKPOINT.md และเช็ก git status / git branch แล้วทำต่อจากจุดที่ค้าง"`**
 
@@ -15,13 +15,13 @@
 
 ## 1. สถานะล่าสุด ณ ตอนนี้ (Snapshot)
 
-- **Branch ปัจจุบันในเครื่อง:** `docs/storage-freed-1204` (บันทึกว่าลบภาพซ้อม 3 ธ.ค. จาก Storage แล้ว — **รอผู้ใช้ merge เข้า `main`**)
-- **`main` ล่าสุด:** `fd2ffdb` (รวมผลซ้อมวิเคราะห์ + วิธีจดเวลาด้วย Google Sheets แล้ว)
+- **Branch ปัจจุบันในเครื่อง:** `docs/archive-1204` (ย้ายเอกสารที่ไม่ได้ใช้ไป `docs/archive/` — **รอผู้ใช้ merge เข้า `main`**)
+- **`main` ล่าสุด:** `5161de7` (รวมงานทั้งหมดถึงการลบภาพซ้อม 3 ธ.ค. จาก Storage)
 - **ไฟล์ในเครื่องที่ตั้งใจไม่ commit (ห้ามลบ/ห้าม stage):** `.claude/launch.json`, `hardware_*.json`, `reference_2026-11-30.csv`
 - **คำสั่งที่ผู้ใช้ต้องรันเพื่อ merge เข้า `main`:**
   ```bash
   git switch main
-  git merge --no-edit docs/storage-freed-1204
+  git merge --no-edit docs/archive-1204
   git push origin main
   ```
 

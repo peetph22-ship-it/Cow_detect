@@ -4,8 +4,8 @@
 
 ชุดส่งหลักปัจจุบันอยู่ที่:
 
-- [Markdown ฉบับหลัก](../CowCare_AI.md)
-- [HTML ฉบับหลัก](../CowCare_AI.html)
-- [คำอธิบายสั้นฉบับหลัก](../description.txt)
+- [Markdown ฉบับหลัก](../../../submission/CowCare_AI.md)
+- [HTML ฉบับหลัก](../../../submission/CowCare_AI.html)
+- [คำอธิบายสั้นฉบับหลัก](../../../submission/description.txt)
 
 ใช้ชุดหลักตามรายการข้างบนเพื่อป้องกันการส่งคนละเวอร์ชัน

@@ -54,6 +54,8 @@
 
 ## 3. สถานะตอนนี้ (เริ่มเขียน 26 พ.ย. · อัปเดต 3 ธ.ค. 2569)
 
+> **4 ธ.ค.:** เอกสารที่ไม่ได้ใช้แล้วย้ายไป `docs/archive/` (ดู `docs/archive/README.md`) ห้ามอ้างตัวเลขจากไฟล์ในนั้น
+>
 > **ล่าสุด (3 ธ.ค.):** ซอฟต์แวร์ทั้งหมด (V1–V4 + แก้ตารางประวัติเซ็นเซอร์) อยู่บน `main` (`e36e5e1`) แล้ว · **ไฟเลี้ยง 12 V ผ่านรอบข้ามคืน** · **ทดสอบ 5 ชม. รอบ 15 วิผ่านช่วงปกติ (รีบูต 0, เซ็นเซอร์/ภาพ 100%)** · **ซ้อมเหตุขัดข้องผ่านครบ 5 ข้อ** (ดูหัวข้อฮาร์ดแวร์) · งานถัดไป = เราเตอร์ 4G + เครื่องอ้างอิง/มิเตอร์ไฟ + Code Freeze 5 ธ.ค.
 
 ### ซอฟต์แวร์ — ระยะ 0–1 เสร็จ ✅
@@ -174,7 +176,7 @@
 
 ## 6. สิ่งที่ค้าง — Claude ทำได้ (ไม่ต้องรออุปกรณ์)
 
-1. ~~เอกสารฮาร์ดแวร์ของเปเปอร์~~ ✅ 27 พ.ย.: `docs/paper/CowCare_AI_scope_and_technology.md` เปลี่ยนเป็น SHT40/firmware 1.6.x, แผนผัง `docs/paper/wiring_diagram.svg`, ตาราง BOM (ราคาจริงรอผู้ใช้ เติมที่ช่อง [ต้องเติม]), หัวข้อ 5.5 วิธีประเมินฮาร์ดแวร์ + ร่างภาษาอังกฤษ · ไฟล์ภาพรวมรวมเหลือไฟล์เดียว `docs/COWCARE_PROJECT_MASTER_OVERVIEW.md` (ลบ `PROJECT_OVERVIEW.md`) · สร้าง html/pdf ด้วย `docs/tools/md_to_html.py` · 2 ธ.ค.: สร้าง `docs/paper/CowCare_AI_scope_and_technology.docx` จาก `.md` ด้วย pandoc แล้ว (คง `CowCare_AI_hardware_and_technology.docx` เดิมไว้ให้ผู้ใช้ตัดสินใจลบเอง)
+1. ~~เอกสารฮาร์ดแวร์ของเปเปอร์~~ ✅ 27 พ.ย.: `docs/paper/CowCare_AI_scope_and_technology.md` เปลี่ยนเป็น SHT40/firmware 1.6.x, แผนผัง `docs/paper/wiring_diagram.svg`, ตาราง BOM (ราคาจริงรอผู้ใช้ เติมที่ช่อง [ต้องเติม]), หัวข้อ 5.5 วิธีประเมินฮาร์ดแวร์ + ร่างภาษาอังกฤษ · ไฟล์ภาพรวมรวมเหลือไฟล์เดียว `docs/COWCARE_PROJECT_MASTER_OVERVIEW.md` (ลบ `PROJECT_OVERVIEW.md`) · สร้าง html/pdf ด้วย `docs/tools/md_to_html.py` · 2 ธ.ค.: สร้าง `docs/paper/CowCare_AI_scope_and_technology.docx` จาก `.md` ด้วย pandoc แล้ว (ฉบับเก่า `CowCare_AI_hardware_and_technology.docx` ย้ายไป `docs/archive/paper/` แล้ว 4 ธ.ค.)
 2. ~~รวมดื่มน้ำเข้ากับยืน ในหน้ารวมทั้งฝูงและไฟล์ export~~ ✅ 3 ธ.ค. (งาน V3, `fix/consistent-3-postures`): รวม `standing_merged` ใน `cameraBehavior.js`, `farmer.js`, `herdExport.js`, `CameraLatestView.vue`, `farm_detail-[id].vue`, `CowDayImages.vue` (คง 4 คลาสดิบไว้ใน Model Audit และคอลัมน์โมเดลดิบของ CSV)
 3. ซ่อนการ์ดคำแนะนำเมื่อค่าเซ็นเซอร์เก่า (ไม่บังคับ)
 4. สคริปต์ประมวลผลภาพบนโน้ตบุ๊กแบบออฟไลน์ (ไม่บังคับ สำรองไว้ถ้า Render ช้า)

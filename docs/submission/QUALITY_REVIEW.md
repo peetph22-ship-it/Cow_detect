@@ -6,7 +6,7 @@
 
 ## ชุดที่ใช้ส่ง
 
-ใช้ `CowCare_AI.md` และ `CowCare_AI.html` ที่โฟลเดอร์นี้ พร้อมข้อความใน `description.txt` โฟลเดอร์ `revised-2026-10-26/` เป็นฉบับก่อนรวมและมี README ชี้กลับมาชุดหลัก
+ใช้ `CowCare_AI.md` และ `CowCare_AI.html` ที่โฟลเดอร์นี้ พร้อมข้อความใน `description.txt` โฟลเดอร์ `../archive/submission/revised-2026-10-26/` (ย้ายไป archive 4 ธ.ค.) เป็นฉบับก่อนรวมและมี README ชี้กลับมาชุดหลัก
 
 ## ผลที่ผ่าน
 

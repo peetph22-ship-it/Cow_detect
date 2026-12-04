@@ -65,7 +65,7 @@
 
 ### งาน D: ไฟล์ .docx ของเปเปอร์ยังเป็นเซ็นเซอร์ SHT20 รุ่นเก่า
 - ไฟล์ต้นฉบับที่ถูกต้อง: `docs/paper/CowCare_AI_scope_and_technology.md` (SHT40, firmware 1.6.x, YOLO บนโน้ตบุ๊ก)
-- ไฟล์ที่ล้าสมัย: `docs/paper/CowCare_AI_hardware_and_technology.docx`
+- ไฟล์ที่ล้าสมัย: `docs/paper/CowCare_AI_hardware_and_technology.docx` (ย้ายไป `docs/archive/paper/` แล้ว 4 ธ.ค.)
 - สร้าง .docx ใหม่จาก .md ด้วย pandoc (ใส่ `wiring_diagram.svg` ได้ถ้า pandoc รองรับ ไม่ได้ให้แปลงเป็น PNG ก่อน) ตั้งชื่อ `CowCare_AI_scope_and_technology.docx` · **อย่าลบ .docx เดิม** ให้ผู้ใช้ตัดสินใจ
 - ป้าย `[ต้องเติม ...]` ใน .md ให้คงไว้ตามเดิม (ห้ามเติมตัวเลขเอง)
 - เสร็จเมื่อ: เปิดไฟล์ได้ หัวข้อและตารางครบตาม .md
