@@ -30,7 +30,7 @@
 |---|---|---|
 | หน้าเว็บ (Nuxt 4 SPA) | `frontend/` → Cloudflare Pages | https://cow-detect.pages.dev |
 | หลังบ้าน (Express 5) | `backend_node/` → Render แพ็ก **$7 (0.5 CPU)** รายเดือน | https://cow-detect-zea6.onrender.com |
-| ฐานข้อมูล + Storage | Supabase (Postgres + bucket `models`, `camera-samples`) ฟรี 1 GB ใช้อยู่ ~168 MB (โมเดล 78 MB + ภาพซ้อม 3 ธ.ค. 87 MB, 4 ธ.ค.) | — |
+| ฐานข้อมูล + Storage | Supabase (Postgres + bucket `models`, `camera-samples`) ฟรี 1 GB ใช้อยู่ ~88 MB (โมเดล 78 MB + ภาพอื่น ~10 MB · ลบภาพซ้อม 3 ธ.ค. 87 MB ด้วย `free_collected.js` แล้ว 4 ธ.ค.) | — |
 | firmware | `firmware/cowcare_sensor/` (Arduino, ESP32 core 3.3.12) | แฟลชผ่าน USB (ไม่มี OTA) |
 | เปเปอร์ | `docs/paper/` (แก้เป็น SHT40 แล้ว · SHT20 เหลือเฉพาะประวัติหัววัดเดิม) | — |
 
