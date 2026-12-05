@@ -15,13 +15,13 @@
 
 ## 1. สถานะล่าสุด ณ ตอนนี้ (Snapshot)
 
-- **Branch ปัจจุบันในเครื่อง:** `docs/db-export-guide-1204` (คู่มือ `docs/DB_EXPORT_GUIDE.md` สำหรับเพื่อนที่รับไฟล์ไปใช้บน Windows — **รอผู้ใช้ merge**)
-- **`main` ล่าสุด:** `ce08bf1` (สคริปต์ส่งออกฐานข้อมูล `export_database.js`)
+- **Branch ปัจจุบันในเครื่อง:** `docs/video-recording-1205` (บันทึกผลทดสอบนอกสถานที่ 5 ธ.ค. + วิธีอัดวิดีโอด้วยเครื่องที่ 2 — **รอผู้ใช้ merge**)
+- **`main` ล่าสุด:** `c77b8f8` (คู่มือ DB_EXPORT_GUIDE)
 - **ไฟล์ในเครื่องที่ตั้งใจไม่ commit (ห้ามลบ/ห้าม stage):** `.claude/launch.json`, `hardware_*.json`, `reference_2026-11-30.csv`
 - **คำสั่งที่ผู้ใช้ต้องรันเพื่อ merge เข้า `main`:**
   ```bash
   git switch main
-  git merge --no-edit docs/db-export-guide-1204
+  git merge --no-edit docs/video-recording-1205
   git push origin main
   ```
 
