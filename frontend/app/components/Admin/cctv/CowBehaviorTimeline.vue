@@ -578,10 +578,14 @@ const lineSeries = computed(() => {
   return LINE_ROWS.map(r => {
     const mine = parsed.filter(b => b.key === r.key)
     const cum = (t) => mine.reduce((n, b) => n + Math.max(0, Math.min(b.e, t) - Math.max(b.s, from)), 0) / 3600e3
-    return { key: r.key, label: r.label, color: r.color, total: fmtDur(m[r.key]), data: times.map(t => ({ x: t + shift, y: Math.round(cum(t) * 1000) / 1000 })) }
+    const data = times.map(t => ({ x: t + shift, y: Math.round(cum(t) * 1000) / 1000 }))
+    return { key: r.key, label: r.label, color: r.color, total: fmtDur(m[r.key]), zero: !data[data.length - 1]?.y, data }
   })
 })
-const lineChartSeries = computed(() => lineSeries.value.map(r => ({ name: r.label, data: r.data })))
+// ท่าที่ทั้งวันยังเป็น 0 (เช่นยังไม่เห็นวัวกินเลย) วาดก่อนให้อยู่ใต้เส้นอื่น เป็นเส้นประจาง ๆ
+// ไม่งั้นเส้น 0 ที่วาดทีหลังจะทับเส้นที่มีค่าตรงช่วงต้น ดูเหมือนวัวกำลังทำท่านั้น
+const lineDrawOrder = computed(() => [...lineSeries.value].sort((a, b) => Number(b.zero) - Number(a.zero)))
+const lineChartSeries = computed(() => lineDrawOrder.value.map(r => ({ name: r.label, data: r.data })))
 // กราฟเปล่า (ยังไม่มีช่วงพฤติกรรม): แกนเวลาทั้งวันและแกนชั่วโมงเหมือนกราฟจริง จุดเดียวที่เวลาเริ่มวันค่า 0 ให้ ApexCharts วาดแกน
 const emptyLineSeries = computed(() => LINE_ROWS.map(r => ({ name: r.label, data: data.value?.window ? [{ x: bkk(data.value.window.from), y: 0 }] : [] })))
 const emptyLineOptions = computed(() => ({
@@ -612,13 +616,13 @@ const lineEndLabels = computed(() => {
   return lineSeries.value.map((r, i) => ({
     ...r,
     end: ends[i],
-    show: ends.every((e, j) => j === i || Math.abs(e.y - ends[i].y) >= gap)
+    show: ends.every((e, j) => j === i || lineSeries.value[j].zero || Math.abs(e.y - ends[i].y) >= gap)
   }))
 })
 const lineOptions = computed(() => ({
   chart: { fontFamily: 'inherit', toolbar: { show: false }, zoom: { enabled: false }, animations: { enabled: false } },
-  colors: LINE_ROWS.map(r => r.color),
-  stroke: { curve: 'straight', width: 2, lineCap: 'round' },
+  colors: lineDrawOrder.value.map(r => (r.zero ? `${r.color}73` : r.color)),
+  stroke: { curve: 'straight', width: lineDrawOrder.value.map(r => (r.zero ? 1.5 : 2)), dashArray: lineDrawOrder.value.map(r => (r.zero ? 5 : 0)), lineCap: 'round' },
   markers: { size: 0, strokeColors: '#fff', strokeWidth: 2, hover: { size: 5 } },
   dataLabels: { enabled: false },
   legend: { show: false },
@@ -627,7 +631,7 @@ const lineOptions = computed(() => ({
   grid: { borderColor: '#eef2f0', xaxis: { lines: { show: false } }, padding: { right: PLOT_PAD_RIGHT } },
   annotations: {
     // จุดปลายเส้น (มีวงขาวรอบ) + ชื่อท่าข้างจุด
-    points: lineEndLabels.value.map(e => ({
+    points: lineEndLabels.value.filter(e => !e.zero).map(e => ({
       x: e.end.x,
       y: e.end.y,
       marker: { size: 4, fillColor: e.color, strokeColor: '#fff', strokeWidth: 2 },

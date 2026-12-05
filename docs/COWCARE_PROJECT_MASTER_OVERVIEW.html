@@ -262,7 +262,10 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 <li>worker รันบนเครื่อง cloud ได้ด้วย (<code>deploy/worker/push_to_server.sh</code> → systemd <code>cowcare-worker</code> บน Ubuntu 24.04, เป้าหมาย Oracle Always Free Sydney) จะได้ไม่ต้องเปิดโน้ตบุ๊ก</li>
 <li>ไม่ตั้ง <code>VISION_MODE</code> = YOLO บน worker thread ของ server แบบเดิม (คิว 2 ภาพ เกินคิวตอบ "ยุ่ง" และข้ามภาพนั้น)</li>
 </ul></li>
-<li><p><strong>หน้าเว็บ:</strong> farm_detail ดึง <code>/api/Admin/farms/:id/latest</code> ทุก 15 วิ (หยุดเมื่อแท็บซ่อน) และผลกล้องทุก ~1 นาที</p></li>
+<li><p><strong>หน้าเว็บ:</strong> farm_detail ดึง <code>/api/Admin/farms/:id/latest</code> ทุก 15 วิ (หยุดเมื่อแท็บซ่อน) และผลกล้องทุก ~1 นาที</p>
+<ul>
+<li>ภาพล่าสุดจากกล้อง: <code>latest.json</code> (กรอบ + <code>image_path</code>) ชี้ภาพของผลเดียวกัน <code>&lt;farm&gt;/latest/&lt;เวลาถ่าย ms&gt;.jpg</code> (เก็บ 8 ภาพล่าสุด) หน้าเว็บวาดกรอบหลังภาพนั้นโหลดเสร็จ กรอบจึงไม่วางบนภาพอื่น (แก้ 6 ธ.ค.)</li>
+</ul></li>
 </ol>
 </section>
 <section id="s7">

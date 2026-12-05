@@ -33,8 +33,8 @@
       </div>
 
       <div v-else class="relative w-fit max-w-full mx-auto">
-        <img :src="latest.image_url" alt="ภาพล่าสุดจากกล้อง" class="block max-w-full max-h-[440px] w-auto h-auto rounded-lg" />
-        <button v-for="(b, i) in boxes" :key="i" type="button"
+        <img :src="latest.image_url" alt="ภาพล่าสุดจากกล้อง" class="block max-w-full max-h-[440px] w-auto h-auto rounded-lg" @load="loadedSrc = latest.image_url" />
+        <button v-for="(b, i) in shownBoxes" :key="i" type="button"
           class="absolute rounded-sm cursor-pointer transition-all hover:bg-[#facc15]/20 focus:outline-none focus:ring-2 focus:ring-[#facc15]"
           :style="{ ...boxStyle(b), border: `${b.isTarget ? 4 : 2}px solid ${b.isTarget ? '#facc15' : color(b.cls)}`, opacity: target && !b.isTarget ? 0.75 : 1 }"
           :title="`คลิกเพื่อเลือกติดตามวัว${b.id ? ' #' + b.id : ''} (${POSE_TH[poseKey(b.cls)] || b.cls})`"
@@ -93,6 +93,9 @@ const target = computed(() => (data.value?.target?.active ? data.value.target : 
 const targetLabel = computed(() => (target.value?.cow?.tag_id ? `วัว #${target.value.cow.tag_id}` : 'วัวเป้าหมาย'))
 const sameBox = (a, b) => a && b && ['x1', 'y1', 'x2', 'y2'].every(k => Math.abs(Number(a[k]) - Number(b[k])) < 1e-6)
 const boxes = computed(() => (latest.value?.boxes || []).map(b => ({ ...b, isTarget: Boolean(target.value && sameBox(b, data.value?.target_in_latest?.box)) })))
+// กรอบขึ้นหลังภาพของผลนั้นโหลดเสร็จ: ระหว่างโหลด <img> ยังโชว์ภาพเก่า ถ้าวาดกรอบใหม่ทันทีจะวางบนภาพผิด
+const loadedSrc = ref(null)
+const shownBoxes = computed(() => (latest.value && loadedSrc.value === latest.value.image_url ? boxes.value : []))
 const counts = computed(() => {
   const c = { lying: 0, standing: 0, feeding: 0, drinking: 0 }
   for (const b of boxes.value) { const k = poseKey(b.cls); if (k in c) c[k]++ }

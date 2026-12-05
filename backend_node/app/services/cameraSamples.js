@@ -3,7 +3,7 @@
  * ใช้นับเทียบความแม่นของโมเดล และเป็น dataset โรงเรือนไทยสำหรับเทรน YOLO รอบถัดไป ภาพอื่นทั้งหมดถูกทิ้งหลังประมวลผล
  *
  * path: <farm_id>/<YYYY-MM-DD>/<HH>.jpg (เวลาไทย) ถ้ามีรูปของชั่วโมงนั้นแล้วจะไม่เขียนทับ
- *       <farm_id>/latest.jpg + latest.json = ภาพล่าสุด เขียนทับทุกภาพ (ใช้คลิกเลือกวัวเป้าหมาย)
+ *       <farm_id>/latest.json (เขียนทับทุกภาพ) + latest/<เวลาถ่าย ms>.jpg (เก็บ 8 ภาพล่าสุด) = ภาพล่าสุด (ใช้คลิกเลือกวัวเป้าหมาย)
  *       <HH>.json ข้างกัน = ผลของโมเดลกับภาพนั้นภาพเดียว (จำนวนแต่ละท่า + กรอบเป็นสัดส่วน 0-1 บนภาพจริง)
  *       เขียนเฉพาะเมื่อภาพถูกบันทึกในรอบเดียวกัน ภาพกับผลจึงตรงกันเสมอ
  *       collect/<farm_id>/<YYYY-MM-DD>/<HHMMSS>.jpg (+ .json) = ทุกภาพระหว่างเปิดโหมดเก็บภาพทุกภาพ
@@ -175,22 +175,37 @@ const readSampleResult = async (samplePath) => {
 }
 
 /**
- * ภาพล่าสุดของฟาร์ม: <farm_id>/latest.jpg + latest.json เขียนทับทุกภาพ (ไม่เพิ่มพื้นที่)
- * ใช้ให้ผู้ดูแลคลิกเลือกวัวเป้าหมายจากภาพล่าสุด ไม่ throw
+ * ภาพล่าสุดของฟาร์ม: <farm_id>/latest.json + ภาพของผลนั้น <farm_id>/latest/<เวลาถ่าย ms>.jpg
+ * JSON เก็บชื่อภาพของตัวเอง (image_path) กรอบกับภาพจึงมาจากภาพเดียวกันเสมอ
+ * (เดิมเขียนทับ latest.jpg ไฟล์เดียว: ถ้าอ่าน JSON เก่าจาก cache หรือมีภาพใหม่เขียนทับระหว่างหน้าเว็บโหลด กรอบจะวางบนภาพอื่น)
+ * เก็บไว้ LATEST_KEEP ภาพล่าสุด ที่เหลือลบ ใช้ให้ผู้ดูแลคลิกเลือกวัวเป้าหมายจากภาพล่าสุด ไม่ throw
  */
 const LATEST_JPG = (farmId) => `${farmId}/latest.jpg`
 const LATEST_JSON = (farmId) => `${farmId}/latest.json`
+const LATEST_DIR = (farmId) => `${farmId}/latest`
+const LATEST_KEEP = 8   // ~2 นาทีที่รอบ 15 วิ: JSON ที่ค้างใน cache ยังชี้ภาพที่มีอยู่
+const latestImagePath = (farmId, capturedAt) => `${LATEST_DIR(farmId)}/${new Date(capturedAt).getTime()}.jpg`
+
+// ชื่อภาพใน latest/ ที่ควรลบ: เก็บ keep ภาพที่เวลาถ่ายใหม่สุด (ชื่อ = เวลา ms ยาวเท่ากัน เรียงตามตัวเลข)
+const staleLatestNames = (names, keep = LATEST_KEEP) => names
+    .filter(n => /^\d+\.jpg$/.test(n))
+    .sort((a, b) => parseInt(b, 10) - parseInt(a, 10))
+    .slice(keep)
 
 const saveLatest = async (farmId, capturedAt, jpeg, result, imgsz) => {
     const supabase = getClient()
     if (!supabase || !farmId) return
     try {
-        const json = Buffer.from(JSON.stringify(buildSampleJson(capturedAt, result, imgsz)))
-        const [a, b] = await Promise.all([
-            supabase.storage.from(BUCKET).upload(LATEST_JPG(farmId), jpeg, { contentType: 'image/jpeg', upsert: true }),
-            supabase.storage.from(BUCKET).upload(LATEST_JSON(farmId), json, { contentType: 'application/json', upsert: true })
-        ])
-        if (a.error || b.error) console.warn('[CameraSamples] latest upload failed:', (a.error || b.error).message)
+        const imagePath = latestImagePath(farmId, capturedAt)
+        // ภาพก่อน JSON: JSON ที่ชี้ภาพนี้จะไม่ชี้ไฟล์ที่ยังไม่มี
+        const a = await supabase.storage.from(BUCKET).upload(imagePath, jpeg, { contentType: 'image/jpeg', upsert: true })
+        if (a.error) return console.warn('[CameraSamples] latest upload failed:', a.error.message)
+        const json = Buffer.from(JSON.stringify({ ...buildSampleJson(capturedAt, result, imgsz), image_path: imagePath }))
+        const b = await supabase.storage.from(BUCKET).upload(LATEST_JSON(farmId), json, { contentType: 'application/json', upsert: true, cacheControl: '0' })
+        if (b.error) return console.warn('[CameraSamples] latest upload failed:', b.error.message)
+        const { data: files } = await supabase.storage.from(BUCKET).list(LATEST_DIR(farmId), { limit: 100 })
+        const stale = staleLatestNames((files || []).map(f => f.name))
+        if (stale.length) await supabase.storage.from(BUCKET).remove(stale.map(n => `${LATEST_DIR(farmId)}/${n}`))
     } catch (err) {
         console.warn('[CameraSamples] latest upload failed:', err.message)
     }
@@ -217,7 +232,8 @@ const getLatestImage = async (farmId) => {
     if (!supabase || !farmId) return null
     const meta = await readJson(supabase, LATEST_JSON(farmId))
     if (!meta) return null
-    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(LATEST_JPG(farmId), 3600)
+    // image_path = ภาพของผลนี้ (ไม่มี = JSON รุ่นก่อนแก้ ใช้ latest.jpg เดิม)
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(meta.image_path || LATEST_JPG(farmId), 3600)
     if (!data?.signedUrl) return null
     return { source: 'latest', captured_at: meta.captured_at, image_url: data.signedUrl, image_size: meta.image || null, boxes: Array.isArray(meta.boxes) ? meta.boxes : [] }
 }
@@ -394,6 +410,6 @@ const listFarmSamples = async (farmId, { limit = 24, maxDays = 14 } = {}) => {
 module.exports = {
     BUCKET, COLLECT_PREFIX, COLLECT_PATH_RE,
     maybeSaveSample, samplePath, buildSampleJson, listFarmSamples, readSampleResult, countsFromMeta,
-    saveLatest, readLatestResult, getLatestImage, listDaySamples, listCollectHourFiles, getCollectFrame,
+    saveLatest, staleLatestNames, latestImagePath, readLatestResult, getLatestImage, listDaySamples, listCollectHourFiles, getCollectFrame,
     collectPath, buildCollectJson, saveCollectedImage, saveCollectedResult
 }

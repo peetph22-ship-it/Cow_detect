@@ -122,6 +122,7 @@
    - worker รันบนเครื่อง cloud ได้ด้วย (`deploy/worker/push_to_server.sh` → systemd `cowcare-worker` บน Ubuntu 24.04, เป้าหมาย Oracle Always Free Sydney) จะได้ไม่ต้องเปิดโน้ตบุ๊ก
    - ไม่ตั้ง `VISION_MODE` = YOLO บน worker thread ของ server แบบเดิม (คิว 2 ภาพ เกินคิวตอบ "ยุ่ง" และข้ามภาพนั้น)
 4. **หน้าเว็บ:** farm_detail ดึง `/api/Admin/farms/:id/latest` ทุก 15 วิ (หยุดเมื่อแท็บซ่อน) และผลกล้องทุก ~1 นาที
+   - ภาพล่าสุดจากกล้อง: `latest.json` (กรอบ + `image_path`) ชี้ภาพของผลเดียวกัน `<farm>/latest/<เวลาถ่าย ms>.jpg` (เก็บ 8 ภาพล่าสุด) หน้าเว็บวาดกรอบหลังภาพนั้นโหลดเสร็จ กรอบจึงไม่วางบนภาพอื่น (แก้ 6 ธ.ค.)
 
 ## 🌙 7. สรุปประจำวันอัตโนมัติ (Daily Job)
 
