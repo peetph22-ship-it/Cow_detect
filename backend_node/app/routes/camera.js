@@ -50,7 +50,8 @@ const resolveDevice = async (req) => {
 
 // รอบถ่ายภาพ + โหมดเก็บภาพทุกภาพ ใน query เดียว
 // to_jsonb: ยังไม่ได้รัน migration 20261116 / 20261121 ก็ไม่ error (ได้ null = ใช้ค่าในเฟิร์มแวร์ / ไม่เก็บทุกภาพ)
-const getCameraSettings = async (deviceId) => {
+// strict = ภาพจากคิวของ worker: อ่านไม่ได้ให้ throw (worker คืนภาพเข้าคิว) ไม่เดาว่าโหมดเก็บภาพปิดแล้วลบภาพทิ้ง
+const getCameraSettings = async (deviceId, { strict = false } = {}) => {
     try {
         const { rows } = await db.query(
             `SELECT (to_jsonb(d)->>'camera_interval_sec')::int AS s, to_jsonb(d)->>'collect_until' AS collect_until
@@ -59,6 +60,7 @@ const getCameraSettings = async (deviceId) => {
         )
         return { interval: rows[0]?.s || null, collectUntil: rows[0]?.collect_until || null }
     } catch (err) {
+        if (strict) throw err
         console.warn('[Camera] read camera settings failed:', err.message)
         return { interval: null, collectUntil: null }
     }
@@ -158,7 +160,8 @@ let detectionsColumnReady = true
 const processSnapshot = async (device, capturedAt, jpeg, opts = {}) => {
     const receivedMs = (opts.receivedAt || new Date()).getTime()
     // อัปโหลดภาพไปพร้อมกับประมวลผล: ภาพไม่หายแม้โมเดลหรือฐานข้อมูลล้มเหลว
-    const collectImage = opts.collect ? saveCollectedImage(device.farmId, capturedAt, jpeg) : null
+    // opts.collectImage = processQueued อัปโหลดภาพเก็บไว้สำเร็จแล้ว (ไม่อัปโหลดซ้ำ)
+    const collectImage = opts.collect ? (opts.collectImage || saveCollectedImage(device.farmId, capturedAt, jpeg)) : null
     let result
     try {
         result = await vision.detect(jpeg)
@@ -231,10 +234,18 @@ const processQueued = async (meta, jpeg) => {
         [meta.farmId, meta.capturedAt.toISOString()]
     )
     if (done.rows.length) return { alreadyDone: true }
-    const settings = await getCameraSettings(meta.deviceId)
+    const settings = await getCameraSettings(meta.deviceId, { strict: true })
     const collect = isCollecting(settings, meta.receivedAt)
     const device = { id: meta.deviceId, farmId: meta.farmId, serial: null }
-    return processSnapshot(device, meta.capturedAt, jpeg, { collect, receivedAt: meta.receivedAt })
+    // โหมดเก็บภาพ: อัปโหลดภาพเข้า dataset ให้สำเร็จก่อนบันทึกผล ไม่สำเร็จ = throw ภาพยังอยู่ในคิว
+    // (เน็ตหลุด = worker คืนเข้าคิวรอทำใหม่ · error อื่นลอง 3 ครั้งแล้วย้ายไป pending-failed/ ภาพไม่หาย)
+    let collectImage = null
+    if (collect) {
+        const saved = await saveCollectedImage(meta.farmId, meta.capturedAt, jpeg)
+        if (!saved?.saved) throw new Error(`collect image upload failed: ${saved?.reason || 'unknown'}`, { cause: saved?.error })
+        collectImage = Promise.resolve(saved)
+    }
+    return processSnapshot(device, meta.capturedAt, jpeg, { collect, receivedAt: meta.receivedAt, collectImage })
 }
 
 // สถานะ worker / คิว (ไม่มีข้อมูลลับ)

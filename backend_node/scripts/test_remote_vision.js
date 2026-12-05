@@ -20,6 +20,7 @@ const stub = (rel, exports) => {
 }
 stub('../app/config/db', {
     query: async (sql, p = []) => {
+        if (sql.includes("to_jsonb(d)->>'camera_interval_sec'") && state.settingsDown) throw Object.assign(new Error('Connection terminated due to connection timeout'), { code: 'ETIMEDOUT' })
         if (sql.includes("to_jsonb(d)->>'camera_interval_sec'")) return { rows: [{ s: state.interval, collect_until: state.collectUntil }] }
         if (sql.includes('SELECT 1 FROM cctv_behavior_telemetry')) {
             if (state.dbDown) throw Object.assign(new Error('getaddrinfo ENOTFOUND aws-0-ap-southeast-2.pooler.supabase.com'), { code: 'ENOTFOUND' })
@@ -47,7 +48,7 @@ stub('../app/services/visionService', {
 })
 stub('../app/services/cameraSamples', {
     maybeSaveSample: async () => {}, saveLatest: async () => {}, buildSampleJson: () => ({}), buildCollectJson: () => ({}),
-    saveCollectedImage: async () => { state.collectSaves++ }, saveCollectedResult: async () => {}
+    saveCollectedImage: async () => { state.collectSaves++; if (state.collectFail) return { saved: false, reason: state.collectFail.message, error: state.collectFail }; return { saved: true } }, saveCollectedResult: async () => ({ saved: true })
 })
 stub('../app/services/cowIdAssign', { assignBoxIds: async () => {} })
 stub('../app/services/cowTargetTracker', { onSnapshot: async () => {} })
@@ -147,6 +148,32 @@ const { runBatch, acquireLock, releaseLock, isNetworkError, MAX_ATTEMPTS } = req
         state.collectUntil = new Date(pend.receivedAt.getTime() + 1000).toISOString()
         await runBatch({ queue, processQueued: camera._processQueued, attempts })
         assert.strictEqual(state.collectSaves, 1, 'collect decided by received time')
+        state.collectUntil = null
+
+        // ---- โหมดเก็บภาพ: อัปโหลดภาพเข้า dataset ไม่สำเร็จ = ไม่บันทึกผล ไม่ลบภาพออกจากคิว (6 ธ.ค.) ----
+        state.collectUntil = new Date(Date.now() + 600000).toISOString()
+        const rowsBefore = state.telemetry.length
+        await shot(now - 33)
+        // เน็ต 4G สะดุด: storage-js ห่อ TimeoutError ของ fetchWithTimeout ไว้ใน originalError
+        state.collectFail = Object.assign(new Error('storage request timeout after 30000 ms'), { name: 'StorageUnknownError', originalError: Object.assign(new Error('x'), { name: 'TimeoutError' }) })
+        r = await runBatch({ queue, processQueued: camera._processQueued, attempts, log: () => {} })
+        assert.ok(r.offline, 'collect timeout = offline'); assert.strictEqual(r.done, 0)
+        assert.strictEqual((await queue.listPending()).length, 1, 'image kept in queue')
+        assert.strictEqual(state.telemetry.length, rowsBefore, 'no telemetry before collect image saved')
+        state.collectFail = new Error('Bucket not found')   // error อื่น: นับครั้ง (ครบ 3 ครั้งไป pending-failed/ ภาพไม่หาย)
+        r = await runBatch({ queue, processQueued: camera._processQueued, attempts, log: () => {} })
+        assert.strictEqual(r.retry, 1); assert.strictEqual((await queue.listPending()).length, 1)
+        state.collectFail = null
+        r = await runBatch({ queue, processQueued: camera._processQueued, attempts, log: () => {} })
+        assert.strictEqual(r.done, 1); assert.strictEqual(state.telemetry.length, rowsBefore + 1)
+        // อ่านค่าโหมดเก็บภาพไม่ได้: ไม่เดาว่าปิด คืนภาพเข้าคิว
+        await shot(now - 34)
+        state.settingsDown = true
+        r = await runBatch({ queue, processQueued: camera._processQueued, attempts, log: () => {} })
+        assert.ok(r.offline); assert.strictEqual((await queue.listPending()).length, 1)
+        state.settingsDown = false
+        r = await runBatch({ queue, processQueued: camera._processQueued, attempts, log: () => {} })
+        assert.strictEqual(r.done, 1)
         state.collectUntil = null
 
         // ---- พลาด: ลองใหม่โดยไม่ข้ามไปภาพใหม่กว่า, ครบ 3 ครั้ง = ย้ายไป failed ----

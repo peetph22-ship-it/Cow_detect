@@ -3,7 +3,7 @@
  * ใช้นับเทียบความแม่นของโมเดล และเป็น dataset โรงเรือนไทยสำหรับเทรน YOLO รอบถัดไป ภาพอื่นทั้งหมดถูกทิ้งหลังประมวลผล
  *
  * path: <farm_id>/<YYYY-MM-DD>/<HH>.jpg (เวลาไทย) ถ้ามีรูปของชั่วโมงนั้นแล้วจะไม่เขียนทับ
- *       <farm_id>/latest.json (เขียนทับทุกภาพ) + latest/<เวลาถ่าย ms>.jpg (เก็บ 8 ภาพล่าสุด) = ภาพล่าสุด (ใช้คลิกเลือกวัวเป้าหมาย)
+ *       <farm_id>/latest.json (เขียนทับทุกภาพ) + latest/<เวลาถ่าย ms>.jpg (เก็บ 24 ภาพล่าสุด) = ภาพล่าสุด (ใช้คลิกเลือกวัวเป้าหมาย)
  *       <HH>.json ข้างกัน = ผลของโมเดลกับภาพนั้นภาพเดียว (จำนวนแต่ละท่า + กรอบเป็นสัดส่วน 0-1 บนภาพจริง)
  *       เขียนเฉพาะเมื่อภาพถูกบันทึกในรอบเดียวกัน ภาพกับผลจึงตรงกันเสมอ
  *       collect/<farm_id>/<YYYY-MM-DD>/<HHMMSS>.jpg (+ .json) = ทุกภาพระหว่างเปิดโหมดเก็บภาพทุกภาพ
@@ -96,7 +96,8 @@ const uploadCollected = async (path, body, contentType) => {
         return { saved: true, path }
     } catch (err) {
         console.warn('[CameraSamples] collect upload failed:', err.message)
-        return { saved: false, reason: err.message }
+        // error = ต้นเหตุ (ให้ worker แยกเน็ตหลุดออกจาก error อื่นได้)
+        return { saved: false, reason: err.message, error: err }
     }
 }
 
@@ -178,36 +179,65 @@ const readSampleResult = async (samplePath) => {
  * ภาพล่าสุดของฟาร์ม: <farm_id>/latest.json + ภาพของผลนั้น <farm_id>/latest/<เวลาถ่าย ms>.jpg
  * JSON เก็บชื่อภาพของตัวเอง (image_path) กรอบกับภาพจึงมาจากภาพเดียวกันเสมอ
  * (เดิมเขียนทับ latest.jpg ไฟล์เดียว: ถ้าอ่าน JSON เก่าจาก cache หรือมีภาพใหม่เขียนทับระหว่างหน้าเว็บโหลด กรอบจะวางบนภาพอื่น)
- * เก็บไว้ LATEST_KEEP ภาพล่าสุด ที่เหลือลบ ใช้ให้ผู้ดูแลคลิกเลือกวัวเป้าหมายจากภาพล่าสุด ไม่ throw
+ * เก็บไว้ LATEST_KEEP ภาพล่าสุด ที่เหลือลบ (ไม่ต้องรอ) ภาพค้างคิวที่เก่ากว่าภาพล่าสุดไม่เขียนทับ ใช้ให้ผู้ดูแลคลิกเลือกวัวเป้าหมายจากภาพล่าสุด ไม่ throw
  */
 const LATEST_JPG = (farmId) => `${farmId}/latest.jpg`
 const LATEST_JSON = (farmId) => `${farmId}/latest.json`
 const LATEST_DIR = (farmId) => `${farmId}/latest`
-const LATEST_KEEP = 8   // ~2 นาทีที่รอบ 15 วิ: JSON ที่ค้างใน cache ยังชี้ภาพที่มีอยู่
+const LATEST_KEEP = 24  // ~6 นาทีที่รอบ 15 วิ (~20 วิ ตอน worker เร่งเคลียร์คิวค้าง ~1 วิ/ภาพ) ภาพละ ~60 KB
 const latestImagePath = (farmId, capturedAt) => `${LATEST_DIR(farmId)}/${new Date(capturedAt).getTime()}.jpg`
 
-// ชื่อภาพใน latest/ ที่ควรลบ: เก็บ keep ภาพที่เวลาถ่ายใหม่สุด (ชื่อ = เวลา ms ยาวเท่ากัน เรียงตามตัวเลข)
-const staleLatestNames = (names, keep = LATEST_KEEP) => names
+// ชื่อภาพใน latest/ ที่ควรลบ: เก็บ keep ภาพที่เวลาถ่ายใหม่สุด (ชื่อ = เวลา ms เรียงตามตัวเลข)
+// ไม่ลบภาพที่ latest.json ชี้อยู่ (keepName) แม้จะเก่ากว่า keep ภาพนั้น
+const staleLatestNames = (names, keep = LATEST_KEEP, keepName = null) => names
     .filter(n => /^\d+\.jpg$/.test(n))
     .sort((a, b) => parseInt(b, 10) - parseInt(a, 10))
     .slice(keep)
+    .filter(n => n !== keepName)
 
+// เวลาถ่ายของภาพที่ latest.json ชี้อยู่ (ต่อฟาร์ม ในโปรเซสนี้): ภาพค้างคิวที่เก่ากว่าไม่เขียนทับ ภาพล่าสุดจะไม่ถอยหลัง
+const latestWrittenMs = new Map()
+const latestCleanupRunning = new Set()
+
+// ลบภาพเก่าใน latest/ (ไม่ throw) ไม่ต้องรอ: ไม่ให้ worker ช้าลงบนเน็ต 4G · ฟาร์มละครั้งเดียวในเวลาเดียวกัน
+const cleanupLatest = async (supabase, farmId, keepName) => {
+    if (latestCleanupRunning.has(farmId)) return
+    latestCleanupRunning.add(farmId)
+    try {
+        const { data: files, error } = await supabase.storage.from(BUCKET).list(LATEST_DIR(farmId), { limit: 200 })
+        if (error) throw error
+        const stale = staleLatestNames((files || []).map(f => f.name), LATEST_KEEP, keepName)
+        if (stale.length) {
+            const { error: rmErr } = await supabase.storage.from(BUCKET).remove(stale.map(n => `${LATEST_DIR(farmId)}/${n}`))
+            if (rmErr) throw rmErr
+        }
+    } catch (err) {
+        console.warn('[CameraSamples] latest cleanup failed:', err.message)
+    } finally {
+        latestCleanupRunning.delete(farmId)
+    }
+}
+
+// คืน { written, cleanup } (cleanup = promise งานลบภาพเก่า ไว้ให้ test รอ ผู้เรียกจริงไม่ต้องรอ) ไม่ throw
 const saveLatest = async (farmId, capturedAt, jpeg, result, imgsz) => {
     const supabase = getClient()
-    if (!supabase || !farmId) return
+    if (!supabase || !farmId) return { written: false }
     try {
+        const ms = new Date(capturedAt).getTime()
+        if (ms < (latestWrittenMs.get(farmId) || 0)) return { written: false, reason: 'older_than_latest' }
         const imagePath = latestImagePath(farmId, capturedAt)
         // ภาพก่อน JSON: JSON ที่ชี้ภาพนี้จะไม่ชี้ไฟล์ที่ยังไม่มี
         const a = await supabase.storage.from(BUCKET).upload(imagePath, jpeg, { contentType: 'image/jpeg', upsert: true })
-        if (a.error) return console.warn('[CameraSamples] latest upload failed:', a.error.message)
+        if (a.error) { console.warn('[CameraSamples] latest upload failed:', a.error.message); return { written: false } }
         const json = Buffer.from(JSON.stringify({ ...buildSampleJson(capturedAt, result, imgsz), image_path: imagePath }))
         const b = await supabase.storage.from(BUCKET).upload(LATEST_JSON(farmId), json, { contentType: 'application/json', upsert: true, cacheControl: '0' })
-        if (b.error) return console.warn('[CameraSamples] latest upload failed:', b.error.message)
-        const { data: files } = await supabase.storage.from(BUCKET).list(LATEST_DIR(farmId), { limit: 100 })
-        const stale = staleLatestNames((files || []).map(f => f.name))
-        if (stale.length) await supabase.storage.from(BUCKET).remove(stale.map(n => `${LATEST_DIR(farmId)}/${n}`))
+        if (b.error) { console.warn('[CameraSamples] latest upload failed:', b.error.message); return { written: false } }
+        if (ms > (latestWrittenMs.get(farmId) || 0)) latestWrittenMs.set(farmId, ms)
+        const cleanup = cleanupLatest(supabase, farmId, imagePath.slice(LATEST_DIR(farmId).length + 1))
+        return { written: true, cleanup }
     } catch (err) {
         console.warn('[CameraSamples] latest upload failed:', err.message)
+        return { written: false }
     }
 }
 

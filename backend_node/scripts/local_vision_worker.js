@@ -43,12 +43,13 @@ const withTimeout = (promise, ms, label = 'worker step') => {
 // ผิดพลาดเพราะเน็ต/เชื่อมต่อ/socket ค้าง (ลองใหม่ได้เรื่อย ๆ) ไม่ใช่เพราะภาพหรือโมเดล YOLO พัง
 const NET_CODES = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE', 'ECONNABORTED', '57P01', '57P03', '08000', '08001', '08003', '08006'])
 const isNetworkError = (err) => {
-    for (let e = err, i = 0; e && i < 4; e = e.cause, i++) {
+    // cause = Error ที่ห่อต่อกัน · originalError = error ของ fetch ที่ supabase storage-js ห่อไว้
+    for (let e = err, i = 0; e && i < 6; e = e.cause || e.originalError, i++) {
         const msg = String(e.message || '')
         if (/vision timeout/i.test(msg)) return false
         if (NET_CODES.has(e.code) || NET_CODES.has(e.errno)) return true
         if (e.name === 'TimeoutError' || e.name === 'AbortError') return true
-        if (/fetch failed|socket hang up|Connection terminated|connection timeout|Query read timeout|timeout exceeded|timed? out|aborted|getaddrinfo|network/i.test(msg)) return true
+        if (/fetch failed|socket hang up|Connection terminated|connection timeout|Query read timeout|timeout exceeded|timeout after|timed? out|aborted|getaddrinfo|network/i.test(msg)) return true
     }
     return false
 }

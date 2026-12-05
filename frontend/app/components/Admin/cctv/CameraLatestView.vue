@@ -141,12 +141,22 @@ const onPickBox = (boxIndex) => {
   emit('pick-cow', { boxIndex, latest: latest.value, target: data.value?.target || null })
 }
 
+let urlIssuedAt = 0
 const load = async () => {
   loading.value = true
   try {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
     const res = await axios.get(`${Admin}/farms/${props.farmId}/cow-target`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
-    data.value = res.data || null
+    const next = res.data || null
+    // ภาพเดิม (เวลาถ่ายเดิม): server ออกลิงก์ภาพใหม่ทุกครั้ง ใช้ลิงก์เดิมต่อ ไม่โหลดซ้ำและกรอบไม่กะพริบ
+    const prev = data.value?.latest
+    // (ลิงก์มีอายุ 1 ชม. ใช้ต่อได้ไม่เกิน 50 นาที)
+    if (next?.latest && prev?.image_url && next.latest.captured_at === prev.captured_at && Date.now() - urlIssuedAt < 50 * 60e3) {
+      next.latest.image_url = prev.image_url
+    } else {
+      urlIssuedAt = Date.now()
+    }
+    data.value = next
     emit('status', {
       interval_sec: data.value?.interval_sec ?? null,
       device_id: data.value?.device_id ?? null,
