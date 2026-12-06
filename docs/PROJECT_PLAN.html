@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>แผนดำเนินงาน CowCare AI (ฉบับ 4: 2 ธ.ค. 2569 · อัปเดตสถานะ 3 ธ.ค.)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: เอกสารคอลัมน์เดียว ส่วนไทยสำหรับอาจารย์ + ส่วนอังกฤษสำหรับคัดลอกลง paper */
+:root {
+  --bg: #f5f6f3; --paper: #ffffff; --ink: #18241f; --muted: #56655e; --line: #dde3dc;
+  --accent: #2f6b55; --accent-soft: #e5efe9; --todo-bg: #fdf3dc; --todo-ink: #7a5208;
+  --code-bg: #eef1ec;
+  --f-display: "Anuphan", "IBM Plex Sans Thai", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg:#121815; --paper:#19211d; --ink:#e6ece8; --muted:#9fb0a7; --line:#2c3832; --accent:#7fc4a5; --accent-soft:#213229; --todo-bg:#2f2614; --todo-ink:#f0c97a; --code-bg:#222c27; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg:#121815; --paper:#19211d; --ink:#e6ece8; --muted:#9fb0a7; --line:#2c3832; --accent:#7fc4a5; --accent-soft:#213229; --todo-bg:#2f2614; --todo-ink:#f0c97a; --code-bg:#222c27; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.75;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; }
+main { max-width: 880px; margin: 0 auto; display: grid; gap: 24px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; line-height: 1.35; margin: 0; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); } h2 { font-size: 1.4rem; } h3 { font-size: 1.1rem; margin-top: 6px; }
+p { margin: 0; }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 22px clamp(16px, 4vw, 30px); display: grid; gap: 12px; min-width: 0; }
+.eyebrow { font-family: var(--f-mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.lede { color: var(--muted); max-width: 68ch; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: .92rem; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--f-display); font-weight: 600; background: var(--accent-soft); }
+tr:last-child td { border-bottom: 0; }
+code { font-family: var(--f-mono); font-size: .85em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.todo { background: var(--todo-bg); color: var(--todo-ink); font-weight: 600; padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+.formula { font-family: var(--f-mono); background: var(--code-bg); padding: 10px 14px; border-radius: 8px; overflow-x: auto; font-size: .9rem; }
+.en { font-family: var(--f-body); }
+.en p, .en li { max-width: 72ch; }
+pre.mermaid { background: var(--paper); margin: 0; overflow-x: auto; text-align: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; font-size: .95rem; }
+footer { color: var(--muted); font-size: .85rem; text-align: center; }
+nav ol { columns: 2; column-gap: 28px; } @media (max-width: 560px) { nav ol { columns: 1; } }
+nav a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+nav a:hover, nav a:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+.flow { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; font-family:var(--f-display); font-size:.92rem; }
+.flow span:not([aria-hidden]) { background:var(--accent-soft); border-radius:99px; padding:3px 12px; }
+.flow span[aria-hidden] { color:var(--muted); }
+th.r, td.r { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+tr.total td { font-weight:700; border-top:2px solid var(--line); }
+tr.muted td { color:var(--muted); }
+details.spec { border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+details.spec summary { cursor:pointer; font-family:var(--f-display); font-weight:600; }
+details.spec ul { margin-top:8px; font-size:.92rem; }
+ol.refs { gap: 6px; } ol.refs li { font-size: .9rem; } ol.refs a { color: var(--accent); word-break: break-all; }
+
+img { max-width: 100%; height: auto; background: #fff; border-radius: 8px; }
+figure { margin: 0; display: grid; gap: 6px; } figcaption { color: var(--muted); font-size: .85rem; }
+blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; }
+@media print { body { background: #fff; padding: 0; } section { break-inside: auto; } nav { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<header style="display:grid;gap:10px">
+  <h1>แผนดำเนินงาน CowCare AI (ฉบับ 4: 2 ธ.ค. 2569 · อัปเดตสถานะ 3 ธ.ค.)</h1>
+<blockquote>
+<p>เป้าหมายของเอกสารนี้: ส่งเปเปอร์ของอาจารย์ได้ <strong>ก่อนสิ้นปี 2569</strong> ไม่บานปลาย และทุกงานผ่าน <strong>"ตรวจก่อนเริ่ม"</strong> กับ <strong>"ตรวจหลังจบ"</strong> เสมอ อัปเดตตาราง "สถานะ" (ข้อ 12) ทุกครั้งที่งานเริ่มหรือจบ</p>
+</blockquote>
+<p><strong>ข้อเท็จจริงที่ใช้วางแผน (อัปเดต 2 ธ.ค.):</strong> - <del>อาจารย์ส่งเปเปอร์ก่อนสิ้นปีนี้ และ<strong>เปเปอร์เน้นฮาร์ดแวร์</strong></del> <strong>(7 ธ.ค.: ผู้ใช้ส่งเอง แกน = จุดเด่นจริงของทั้งระบบ ไม่ใช่ฮาร์ดแวร์อย่างเดียว เวทีและกำหนดส่งยังไม่เลือก)</strong> (ตัวกล่อง: ความต่อเนื่อง ความครบของข้อมูล ความแม่นเซ็นเซอร์ ปริมาณเน็ต ไฟ ต้นทุน) ส่วนพฤติกรรมวัวเป็นตัวอย่างการใช้งาน - ไปฟาร์ม <strong>6 ธ.ค.</strong> (ครั้งแรกที่เห็นฟาร์ม: ติดตั้ง + วันทดสอบ) และ <strong>7 ธ.ค.</strong> (วันจริง + อัดวิดีโอเป็นคำตอบอ้างอิง) ติดกัน ไม่มีการดูหน้างานก่อน · <strong>5 ธ.ค. หยุดแก้โค้ด (Code Freeze)</strong> - หัววัดเปลี่ยนจาก XY-MD02 ที่เสีย เป็น <strong>SHT40 (I2C)</strong> ของแท้ (<code>sht4x at 0x44</code>) + <strong>firmware 1.6.4</strong> แฟลชและ merge เข้า <code>main</code> แล้ว - Server บน Render ($7, 0.5 CPU / 512 MB) รัน YOLO เองแล้ว Out of memory จึงล็อกสถาปัตยกรรมเป็น <strong><code>VISION_MODE=remote</code></strong>: Render รับภาพเข้าคิว Storage (RAM ~100 MB) แล้วรัน <strong><code>local_vision_worker.js</code> บนโน้ตบุ๊ก M2</strong> (0.144 วิ/ภาพ) · ซ้อมรอบ <strong>15 วินาที</strong> บนไฟ USB ผ่านแล้ว (ภาพเข้า 99.6%, เซ็นเซอร์ 100%) - กล้อง Dahua <strong>ใส่ microSD (64–128 GB) ได้</strong> (ยืนยันแล้ว) ใช้อัดวิดีโออ้างอิงวันที่ 7 ในมุมเดียวกับภาพนิ่ง · คอขวดเดียวที่เหลือของฮาร์ดแวร์คือ <strong>ทำให้ชุดไฟเลี้ยง 12 V → step-down ของกล่อง (จ่าย ESP32 + SHT40 + จอ TFT, แยกอะแดปเตอร์คนละตัวกับกล้อง) นิ่งไม่รีบูตที่รอบ 15 วิ</strong> - รวมท่าดื่มเข้ากับยืน · นอนกินนับเป็นนอน · คงค่า YOLO <strong>480 / conf 0.25</strong> ในวันฟาร์ม (ค่อยเทียบ 640 / 0.15 ย้อนหลังบนภาพฟาร์มจริง) · ไม่พ่นสีวัว - ใช้ hotspot มือถือเมื่อเน็ตในพื้นที่บล็อกหรือช้าตอนต่อ Supabase Pooler</p>
+<hr />
+
+</header>
+<nav aria-label="สารบัญ"><section>
+  <h2 style="font-size:1.05rem">สารบัญ</h2>
+  <ol><li><a href="#s1">0. เป้าหมายและขอบเขต (ล็อกไว้ ห้ามเพิ่มระหว่างทาง)</a></li><li><a href="#s2">1. หลักการทำงาน</a></li><li><a href="#s3">2. ตรวจก่อนเริ่ม / ตรวจหลังจบ (ใช้กับทุกงาน)</a></li><li><a href="#s4">3. จุดตรวจเอกสาร</a></li><li><a href="#s5">4. แผนตามระยะ</a></li><li><a href="#s6">5. หลักฐานฮาร์ดแวร์ที่เปเปอร์ต้องมี</a></li><li><a href="#s7">6. สิ่งที่ข้อมูล 2 วันใช้ในเปเปอร์ได้ / ไม่ได้</a></li><li><a href="#s8">7. ฐานข้อมูลและที่เก็บไฟล์</a></li><li><a href="#s9">8. ที่จอดงาน (ไม่ทำก่อนส่งเปเปอร์)</a></li><li><a href="#s10">9. นวัตกรรม (จุดขาย)</a></li><li><a href="#s11">10. ความเสี่ยงและแผนรับมือ</a></li><li><a href="#s12">11. ตัวเลขเริ่มต้นของโมเดล (รุ่น 1: yolo26m_480, ยืดภาพ, conf 0.25)</a></li><li><a href="#s13">12. สถานะ</a></li></ol>
+</section></nav>
+<section id="s1">
+<h2 id="เปาหมายและขอบเขต-ลอกไว-หามเพมระหวางทาง">0. เป้าหมายและขอบเขต (ล็อกไว้ ห้ามเพิ่มระหว่างทาง)</h2>
+<p><strong>เป้าหมายหลัก:</strong> 2 วันที่ฟาร์มจริง ได้ (1) <strong>หลักฐานฮาร์ดแวร์</strong> ครบตามข้อ 5 และ (2) THI ในคอก + พฤติกรรมวัว 1 ตัวทุก 15 วินาที เทียบกับวิดีโอวันที่ 7 สำหรับเปเปอร์</p>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>อยู่ในขอบเขต (ทำก่อนสิ้นปี)</th>
+<th>นอกขอบเขต (พักไว้ใน "ที่จอดงาน" ข้อ 8)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>firmware SHT40 + กู้ตัวเอง + ตรวจรุ่นเซ็นเซอร์</td>
+<td><del>เก็บข้อมูลยาว 2–4 สัปดาห์</del> (ไปฟาร์มอีกไม่ได้ → คำแนะนำในเปเปอร์) / dataset ต่อเนื่อง</td>
+</tr>
+<tr>
+<td>ทดสอบระบบเต็มที่บ้าน 5 ชม. (+ ผลบนโต๊ะ 24 ชม. 26–27 พ.ย.) + ทดสอบเน็ตหลุด/ไฟดับ</td>
+<td>จำลายขนวัว (re-ID)</td>
+</tr>
+<tr>
+<td>วัดความแม่นเซ็นเซอร์เทียบเครื่องอ้างอิง, วัดไฟ, ต้นทุน</td>
+<td>LINE แจ้งเตือน (hackathon)</td>
+</tr>
+<tr>
+<td>6–7 ธ.ค. ที่ฟาร์ม + ดึงภาพ/สำรอง/ลบ คืนวันที่ 6</td>
+<td>UI เกษตรกรใหม่, หน้า Dataset</td>
+</tr>
+<tr>
+<td>วิเคราะห์ตัวเลขฮาร์ดแวร์ + เทียบวิดีโอ + ความแม่นโมเดลบนภาพไทย</td>
+<td>งานของสัตวแพทย์ (นิยามท่า ตรวจป้าย)</td>
+</tr>
+<tr>
+<td>(ถ้าทัน) ฝึกโมเดลรุ่น 2 จากภาพฟาร์ม (แบ่งชุดฝึก/ทดสอบตัดสินใจภายหลัง)</td>
+<td>โมเดลใหญ่ขึ้น / YOLOv8 เทียบ (หลังส่ง)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>กติกา:</strong> งานใหม่ที่ไม่อยู่ในตารางนี้ → ใส่ "ที่จอดงาน" ก่อนเสมอ · <strong>หยุดแก้โค้ดตั้งแต่ 5 ธ.ค.</strong> ยกเว้นแก้ค่าตั้งหน้างาน</p>
+<hr />
+</section>
+<section id="s2">
+<h2 id="หลกการทำงาน">1. หลักการทำงาน</h2>
+<ol type="1">
+<li><strong>ทำทีละ 1 งานเขียนโค้ด</strong> (+ งานรันเบื้องหลังได้ 1 งาน เช่น ฝึกโมเดล) งานละ 1 branch แตกจาก main ล่าสุด</li>
+<li><strong>ทุกงานมีเกณฑ์จบที่วัดได้</strong> เขียนไว้ก่อนเริ่ม ไม่ใช่ "ดูดีแล้ว"</li>
+<li><strong>กำหนดเวลา (timebox):</strong> งานเกินเวลา 50% → หยุดทบทวน: ตัดขอบเขต / เลื่อน / ขอความช่วยเหลือ</li>
+<li><strong>ฐานข้อมูลจริง:</strong> Claude อ่านอย่างเดียว การแก้ schema เขียนเป็นไฟล์ migration → คุณรันใน Supabase → Claude ตรวจแบบอ่านอย่างเดียว</li>
+<li><strong>ทดสอบในเครื่องไม่ยิงเว็บจริง:</strong> ใช้ stub API บน localhost และลบ token ทดสอบทุกครั้ง</li>
+<li><strong>ทบทวนประจำสัปดาห์ (วันศุกร์):</strong> ทำอะไรเสร็จ, ตัวเลขเทียบเกณฑ์, ความเสี่ยงใหม่, ปรับแผน</li>
+<li><strong>ทุกตัวเลขในเปเปอร์มีสคริปต์ใน repo รันซ้ำได้</strong></li>
+</ol>
+<hr />
+</section>
+<section id="s3">
+<h2 id="ตรวจกอนเรม-ตรวจหลงจบ-ใชกบทกงาน">2. ตรวจก่อนเริ่ม / ตรวจหลังจบ (ใช้กับทุกงาน)</h2>
+<h3 id="ตรวจกอนเรม-start-check">ตรวจก่อนเริ่ม (Start check)</h3>
+<ul class="task-list">
+<li><label><input type="checkbox" />main ล่าสุด, branch ใหม่, ไม่มีงานค้างที่ทับไฟล์เดียวกัน</label></li>
+<li><label><input type="checkbox" />เขียนขอบเขต + เกณฑ์จบที่วัดได้ของงานนี้ลงในแผน</label></li>
+<li><label><input type="checkbox" />วัดค่าเริ่มต้น: เทสต์ทั้งหมดผ่าน (<code>backend_node/scripts/test_*.js</code>), build ผ่าน, ตัวเลขเดิมที่จะเปรียบเทียบ (ถ้ามี)</label></li>
+<li><label><input type="checkbox" />ของที่ต้องใช้พร้อม: ข้อมูล / อุปกรณ์ / การตัดสินใจ</label></li>
+<li><label><input type="checkbox" />ตั้งกำหนดเวลา</label></li>
+</ul>
+<h3 id="ตรวจหลงจบ-end-check-definition-of-done">ตรวจหลังจบ (End check = Definition of Done)</h3>
+<ul class="task-list">
+<li><label><input type="checkbox" />ผ่านเกณฑ์จบทุกข้อ (มีตัวเลขหรือหลักฐาน)</label></li>
+<li><label><input type="checkbox" />เทสต์เดิมผ่านทั้งหมด + มีเทสต์ใหม่สำหรับส่วนที่แก้</label></li>
+<li><label><input type="checkbox" />build หน้าเว็บผ่าน ไม่มีไฟล์เกิน 25 MiB (ข้อจำกัด Cloudflare)</label></li>
+<li><label><input type="checkbox" />งานหน้าเว็บ: ตรวจในเบราว์เซอร์ทั้งจอคอม + มือถือ, console ไม่มี error, network อยู่ใน localhost</label></li>
+<li><label><input type="checkbox" />อ่าน diff ทบทวนเอง (งานใหญ่ใช้ code review เพิ่ม)</label></li>
+<li><label><input type="checkbox" />อัปเดตเอกสาร / README / แผนนี้</label></li>
+<li><label><input type="checkbox" />commit บน branch → คุณ merge + push</label></li>
+<li><label><input type="checkbox" /><strong>หลัง deploy:</strong> เปิดเว็บจริงตรวจ (คุณ) + ดู log Render ไม่มี error → อัปเดตสถานะในแผน</label></li>
+</ul>
+<h3 id="ตรวจระหวางวนทฟารม-ทก-30-นาท-4-จดหลก">ตรวจระหว่างวันที่ฟาร์ม (ทุก 30 นาที — 4 จุดหลัก)</h3>
+<ul class="task-list">
+<li><label><input type="checkbox" /><strong>1) กล่อง ESP32 (ดูจอ TFT + หน้า Admin &gt; อุปกรณ์):</strong> จอขึ้น <code>CLOUD OK</code> + <code>CAM OK</code> (ไม่มี <code>Q:</code> ค้างยาว), heartbeat ≤ 7 นาที, อายุค่าเซ็นเซอร์ &lt; 1 นาที, ค่าเข้า ~4 ค่า/นาที และภาพเข้า ~4 ภาพ/นาที (รอบ 15 วิ) + ปุ่มเก็บภาพทุกภาพเปิดอยู่</label></li>
+<li><label><input type="checkbox" /><strong>2) โน้ตบุ๊ก (<code>local_vision_worker.js</code>):</strong> เสียบชาร์จ ไม่หลับ หน้าต่าง Terminal พิมพ์ประมวลผลภาพต่อเนื่องทุก ~15 วิ (ไม่มี error ค้าง) และพื้นที่ Supabase Storage เหลือพอ</label></li>
+<li><label><input type="checkbox" /><strong>3) กล้อง Dahua + microSD (วันที่ 7):</strong> วิดีโออัดลง microSD ต่อเนื่อง (เช็กหน้าเว็บกล้อง <code>192.168.1.108</code> ตอนเริ่มเช้า เที่ยง และก่อนจบวัน) และเวลากล้องตรงกับเวลามาตรฐาน</label></li>
+<li><label><input type="checkbox" /><strong>4) วัวเป้าหมาย + สมุดสนาม:</strong> ภาพล่าสุด (อัปเดตทุก 15 วิ) กรอบเหลือง 🎯 ยังอยู่ตัวเดิม ถ้าสลับตัว → กดเลือกใหม่ทันทีและจดเวลาที่สลับ · จดเหตุการณ์: ให้อาหาร รีดนม เปิดพัดลม/ฉีดน้ำ คนเข้าคอก ไฟดับ เน็ตหลุด</label></li>
+</ul>
+<hr />
+</section>
+<section id="s4">
+<h2 id="จดตรวจเอกสาร">3. จุดตรวจเอกสาร</h2>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>จุดตรวจ</th>
+<th>เมื่อไหร่</th>
+<th>ทำอะไร</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>D1 ก่อนไปฟาร์ม</strong></td>
+<td>5 ธ.ค.</td>
+<td>README/แผน/รายการตรวจหน้างานตรงกับระบบจริง (SHT40, 15 วิ, วันที่), ตัวเลขโมเดลไม่สูงเกินจริง</td>
+</tr>
+<tr>
+<td><strong>D2 กลางทาง</strong></td>
+<td>หลัง 7 ธ.ค. (≈ 14 ธ.ค.)</td>
+<td>ตัวเลขฮาร์ดแวร์ 2 วัน, ความแม่นเซ็นเซอร์, เทียบวิดีโอ, ข้อจำกัดที่เจอ</td>
+</tr>
+<tr>
+<td><strong>D3 จบงาน</strong></td>
+<td>≈ 26 ธ.ค.</td>
+<td>ตัวเลขสุดท้ายทุกตัวรันซ้ำได้, ข้อจำกัด, เอกสารเทคนิค (แผนผังสาย, BOM)</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+</section>
+<section id="s5">
+<h2 id="แผนตามระยะ">4. แผนตามระยะ</h2>
+<h3 id="ระยะ-01-ทำใหนง-ซอฟตแวรพรอม-2025-พ.ย.">ระยะ 0–1: ทำให้นิ่ง + ซอฟต์แวร์พร้อม (20–25 พ.ย.) ✅</h3>
+<ul>
+<li>โหมดเก็บทุกภาพ, รายงานซ้อม, เวลาประมวลผลต่อภาพ, สคริปต์ดึงภาพ</li>
+<li>กราฟวัวรายตัว (เส้นสะสม, % นอนรายช่วง, การเดิน), เลือกวัวที่รอบ 15 วิ, เน็ตหลุดไม่ทำให้การติดตามจบ</li>
+<li>สถานะกล่อง/กล้องตามรอบจริง, แยก "กล่องออนไลน์แต่เซ็นเซอร์ไม่ส่ง"</li>
+<li>ตารางหลักฐานฮาร์ดแวร์ (<code>tb_device_heartbeats</code>, <code>tb_camera_frames</code>, <code>received_at</code>) + <code>hardware_report.js</code></li>
+<li><code>free_collected.js</code> (ตรวจสำเนาแล้วลบ), รายงานทนเน็ตช้า, เคลียร์ไฟล์ที่ไม่ใช้ (FastAPI เดิม ฯลฯ)</li>
+<li>Render $7 แล้ว · migration 20261121 + 20261125 รันแล้ว (ตรวจแบบอ่านอย่างเดียว 25 พ.ย.)</li>
+</ul>
+<h3 id="ระยะ-24-ตารางปฏบตการรายวนชวงโคงสดทาย-25-ธ.ค.-กอนออกเดนทาง">ระยะ 2–4: ตารางปฏิบัติการรายวันช่วงโค้งสุดท้าย (2–5 ธ.ค. ก่อนออกเดินทาง)</h3>
+<blockquote>
+<p><strong>หลักจัดลำดับ (ไม่ให้รอของจนงานค้าง):</strong> แยก <strong>"การทำให้ไฟและระบบนิ่ง"</strong> ออกจาก <strong>"ของวัดที่ยังมาไม่ครบ"</strong> — ของชิ้นไหนยังไม่ถึงให้ใช้แผนสำรองทดสอบระบบไปก่อน แล้ววัดเสริมทันทีที่ของมาถึง</p>
+</blockquote>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>วัน</th>
+<th>งานหลัก (Critical Path)</th>
+<th>เกณฑ์ผ่าน / แผนสำรองถ้าของยังไม่ครบ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>2 ธ.ค.</strong></td>
+<td><strong>ด่าน 1 — ปิดปัญหาไฟเลี้ยง 12 V ของกล่อง — ✅ ผ่าน (ข้ามคืน 2–3 ธ.ค. 18.8 ชม. บนไฟ 12 V อย่างเดียว รีบูต 0 · รอบภาพ 60 วิ → ยืนยันรอบ 15 วิในด่าน 2):</strong> ยืนยันใช้ไฟ <strong>12 V จากอะแดปเตอร์ของกล่องเอง (แยกคนละตัวกับกล้อง)</strong> → ปรับ/แก้ชุด step-down จ่ายให้ ESP32 + SHT40 + จอ TFT (ใช้ Buck converter แทน linear, วัดไฟออก 5.0–5.1 V, ใส่ C 470–1,000 µF, เช็กจุดต่อสาย, ห้ามเสียบ USB เข้า Mac) แล้วรันทดสอบรอบ 15 วิ <strong>1 ชม.</strong></td>
+<td><code>hardware_report.js</code>: รีบูต = <strong>0</strong>, เซ็นเซอร์ ≥ 99%, ภาพ ≥ 95% · เตรียมสั่ง/ยืมของที่ยังขาด (เครื่องวัดอ้างอิง, มิเตอร์วัดไฟ, เราเตอร์ 4G + ซิม, microSD 64–128 GB)</td>
+</tr>
+<tr>
+<td><strong>3 ธ.ค. (วันนี้)</strong></td>
+<td><strong>ด่าน 2 — ทดสอบระบบเต็มที่บ้าน 5 ชม. (<code>docs/HARDWARE_TEST.md</code>) — ✅ ผ่าน · ช่วงปกติ 15:27–20:27 (รีบูต 0, เซ็นเซอร์/ภาพ 1,200/1,200, server ยุ่ง 0%) · ซ้อมเหตุขัดข้องครบ 5 ข้อ 21:21–23:01 กลับมาเองทุกข้อ:</strong> รอบ 15 วิ + <code>local_vision_worker.js</code> บนโน้ตบุ๊ก + ซ้อมเหตุขัดข้อง (เน็ตหลุด 10 นาที, ไฟดับ 2 นาที, กล้องหลุด 5 นาที, Restart Render, หยุด worker 10 นาที)</td>
+<td>ความพร้อมใช้งานนอกช่วงซ้อม ≥ 99%, เซ็นเซอร์ครบ ≥ 95%, กู้ตัวเองครบทุกข้อ · <em>ถ้าเราเตอร์ 4G ยังไม่ถึง:</em> ทดสอบผ่าน Hotspot 2.4 GHz / Wi-Fi แยกวงไปก่อน แล้วทดสอบเชื่อมเราเตอร์ 4G ซ้ำ 30 นาทีเมื่อของถึง</td>
+</tr>
+<tr>
+<td><strong>4 ธ.ค.</strong></td>
+<td><strong>ด่าน 3 — กล้อง + การวัดอ้างอิง + ซ้อมหน้างาน:</strong><br>1) ใส่ microSD 64–128 GB ในกล้อง Dahua (<code>192.168.1.108</code>) Format + ตั้ง <code>Storage → Schedule</code> อัดทั้งวัน + <strong>ตั้ง NTP กล้องให้ตรงเวลาไทยระดับวินาที</strong><br>2) วัดไฟกล่องด้วยมิเตอร์ USB + วางเครื่องวัดอ้างอิงคู่ SHT40 (ลบ 3 แถวตัวอย่างใน <code>reference_*.csv</code> ก่อน)<br>3) ซ้อมประกอบทั้งชุดจับเวลา (เป้า ≤ 30 นาทีถึงภาพแรกขึ้นเว็บ) + ถ้าทำได้ ลองส่องวัวจริงที่ฟาร์มข้างบ้าน</td>
+<td>ได้ไฟล์ <code>hw_home_5h.json</code>, ค่าไฟ (W ปกติ/ตอนส่งภาพ), และไฟล์เทียบเครื่องอ้างอิงชุดในบ้าน · ขอข้อมูลฟาร์มทาง LINE ครบ (รูปคอก, จุดปลั๊ก, ค่ายเน็ตที่ชัด, จำนวนวัว, เวลารีดนม/ให้อาหาร) + จดราคา BOM ทุกชิ้น</td>
+</tr>
+<tr>
+<td><strong>5 ธ.ค. (D1)</strong></td>
+<td><strong>Code Freeze + เตรียมออกเดินทาง:</strong><br>1) <strong>หยุดแก้โค้ดทุกส่วน</strong> (ตรวจเอกสาร D1 ให้ตรงระบบจริง)<br>2) แฟลช SSID/รหัสเราเตอร์ 4G จริงลงกล่อง (ถ้ายังไม่ตรง) และเช็กวงแลน <code>192.168.1.x</code><br>3) <strong>ระบายคิวในกล่องจนจอ TFT ไม่มี <code>Q:</code> ค้าง</strong> ก่อนถอดปลั๊กเก็บลงกระเป๋า (กันค่าทดสอบในบ้านปนไปขึ้นที่ฟาร์ม)<br>4) สำรองฐานข้อมูล (<code>export_database.js</code>) + เช็กพื้นที่ว่าง Supabase Storage (ต้องว่าง ≥ 600 MB) + ชาร์จแบตทุกชิ้น</td>
+<td>รายการของครบตาม <code>docs/SITE_SURVEY_CHECKLIST.md</code>, ทดสอบ <code>download_collected.js</code> / <code>free_collected.js</code> คล่องมือ</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="ธ.ค.-ตดตง-วนทดสอบทฟารม">6 ธ.ค.: ติดตั้ง + วันทดสอบที่ฟาร์ม</h3>
+<ul>
+<li>สำรวจจุดติดกล้อง/ไฟ/เน็ตตาม <code>docs/SITE_SURVEY_CHECKLIST.md</code> → ยึดกล้อง (สูง 2.5–4 ม., ก้ม 15–35°, ไม่ย้อนแสง) → ส่องดูภาพล่าสุดบนเว็บว่าโมเดลเห็นวัวชัดเจนก่อนล็อกมุมถาวร</li>
+<li>ติดตั้งกล่อง + หัววัด SHT40 ระดับตัววัว (วางเครื่องวัดอ้างอิงคู่กันห่าง ≤ 10 ซม.) → ตั้งรอบ <strong>15 วิ</strong> → เปิด <strong>เก็บภาพทุกภาพ</strong> → คลิกเลือกวัวเป้าหมาย 1 ตัว</li>
+<li>ตรวจทุก 30 นาทีตามเช็กลิสต์ 4 จุด (ข้อ 2) · ล็อกมุมกล้องและตำแหน่งหัววัดไว้ใช้ต่อวันที่ 7</li>
+<li><strong>คืนวันที่ 6 (บังคับ):</strong> ปิดโหมดเก็บทุกภาพ → ดึงภาพลงเครื่อง (<code>download_collected.js</code>) → คัดลอกสำเนาที่ 2 (SSD/Google Drive) → ตรวจด้วย <code>free_collected.js</code> จนขึ้น <code>มีปัญหา 0</code> → ลบภาพวันที่ 6 บน Storage (<code>--delete</code>) เพื่อให้มีพื้นที่ว่างเต็มสำหรับวันที่ 7 · แก้ได้เฉพาะค่าตั้ง (ห้ามแก้โค้ด)</li>
+<li><strong>หลังกลับ (6 ธ.ค.):</strong> ตีกรอบร่าง 120 ภาพ (606 กรอบ: ยืน 360 นอน 201 กิน 34 ดื่ม 11, ผู้ใช้ตรวจแล้ว ไม่ commit ภาพ) ✅ · เส้นราวกั้นรางอาหารในระบบจริง (branch <code>feat/feed-rail-line</code>) ✅ รอผู้ใช้ merge + deploy Render + รีสตาร์ต worker</li>
+<li><strong>เลื่อนเส้นราวตามกล้อง (6 ธ.ค., branch <code>feat/feed-rail-align</code>)</strong> ✅ · <strong>7 ธ.ค. หน้างาน:</strong> Claude ตรวจเส้นด้วย <code>feed_rail_site.js --latest</code> หลังภาพแรกขึ้น และปรับหน้างานถ้ากล้องขยับ (worker บนโน้ตบุ๊กใช้โค้ดจาก branch ที่ checkout อยู่)</li>
+<li><strong>7 ธ.ค. 00:15–02:30:</strong> ฝึกโมเดลรุ่น 2 บนโน้ตบุ๊ก (<code>finetune_farm_v2.py</code>, batch 8 จำกัด 4 thread หลังรอบแรกทำเครื่องค้าง) · แก้ feedRailAlign ตามรีวิว Gemini · ตัวเลขความแม่นของทั้ง 2 รุ่นในเปเปอร์ต้องวัดบนภาพวันที่ 7 ที่ตีกรอบแยก (ไม่ใช้ holdout วันที่ 6)</li>
+</ul>
+<h3 id="ธ.ค.-วนเกบขอมลจรง-68-ชม.">7 ธ.ค.: วันเก็บข้อมูลจริง (6–8 ชม.)</h3>
+<ul>
+<li><strong>ก่อนเริ่มเก็บข้อมูล 15 นาที (ซิงก์นาฬิกา 4 เรือน — สำคัญมากสำหรับ <code>compare_video.js</code>):</strong>
+<ol type="1">
+<li>เช็กเวลากล้อง Dahua (<code>192.168.1.108</code>), เวลาบนจอ TFT กล่อง, เวลาโน้ตบุ๊ก และเวลาเครื่องวัดอ้างอิงให้ตรงกันระดับวินาที</li>
+<li><strong>ถ่ายหน้าจอนาฬิกามือถือที่มีวินาทีหน้ากล้อง 5 วินาที</strong> ทั้งตอนเริ่มเช้าและตอนจบเย็น (ใช้ชดเชยเวลาได้แม่นยำ 100% แม้ NTP กล้องคลาด)</li>
+<li>ยืนยันว่า microSD กล้องกำลังอัดวิดีโอ (<code>Storage → Schedule</code>) + เปิดโหมดเก็บทุกภาพรอบ <strong>15 วิ</strong> + รัน <code>caffeinate -i node backend_node/scripts/local_vision_worker.js</code></li>
+</ol></li>
+<li>ระหว่างวัน: ตรวจทุก 30 นาที + จดค่าเครื่องอ้างอิงทุก 30–60 นาที + จดเหตุการณ์ในคอก</li>
+<li><strong>จบวัน (ทำทันทีก่อนเก็บของหรือทันทีที่ถึงที่พัก):</strong>
+<ol type="1">
+<li>ส่งออก CSV จากหน้า <code>farm_detail</code> ทั้ง <strong>CSV ทั้งคอกรายภาพ</strong> และ <strong>CSV วัวรายตัว (รายภาพ/รายช่วง)</strong></li>
+<li>ดึงไฟล์วิดีโอจาก microSD กล้องลงโน้ตบุ๊ก + สำเนาที่ 2</li>
+<li>ดึงภาพ <code>download_collected.js --date 2026-12-07</code> + สำเนาที่ 2 + สำรองฐานข้อมูล (<code>export_database.js</code>) (ห้ามลบอะไรจนกว่าสำเนาครบ 2 ที่)</li>
+</ol></li>
+</ul>
+<h3 id="แผนสำรองหนางาน-67-ธ.ค.-on-site-contingency-playbook">แผนสำรองหน้างาน 6–7 ธ.ค. (On-Site Contingency Playbook)</h3>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>เหตุขัดข้องหน้างาน</th>
+<th>อาการที่เห็น</th>
+<th>วิธีแก้ทันทีที่หน้างาน (ไม่ต้องแก้โค้ด)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>ปลั๊กไฟคอกไฟตก / ปั๊มน้ำกระชากไฟ</strong></td>
+<td>กล่องรีบูต (<code>brownout</code> / <code>power_on</code>)</td>
+<td>ย้ายที่ชาร์จ 5 V ของกล่องไปเสียบผ่าน <strong>Power Bank (20,000 mAh)</strong> แทนไฟบ้าน — กล่องกินไฟเฉลี่ย ~1 W อยู่ได้เกิน 24 ชม. ตัดปัญหาไฟคอกกระชากได้ 100% (ส่วนกล้องยังใช้ไฟบ้านแยก)</td>
+</tr>
+<tr>
+<td><strong>เน็ตโน้ตบุ๊กที่ฟาร์มหลุด / ช้า</strong></td>
+<td>worker หยุดพิมพ์ผลชั่วคราว แต่จอ TFT กล่องยังขึ้น <code>CLOUD OK</code></td>
+<td><strong>ปล่อยกล่องทำงานต่อได้ตามปกติ</strong> เพราะ Render เก็บภาพเข้าคิว <code>pending/</code> บน Supabase ทุก 15 วิครบถ้วน ค่อยสลับ Hotspot มือถือให้โน้ตบุ๊ก หรือให้ worker ไล่ประมวลผลคิวย้อนหลังตอนเน็ตดี (เวลา <code>captured_at</code> ไม่เสีย)</td>
+</tr>
+<tr>
+<td><strong>สัญญาณ 4G ของเราเตอร์อ่อน ส่งภาพ 15 วิไม่ทัน</strong></td>
+<td>ภาพเข้า &lt; 90% หรือจอขึ้น <code>CAM NET</code> บ่อย</td>
+<td>ย้ายจุดวางเราเตอร์ 4G ให้สูง/ใกล้ด้านโล่ง ถ้ายังช้าให้ปรับรอบถ่ายในหน้า Admin &gt; อุปกรณ์ เป็น <strong>30 วิ</strong> (ไม่ต้องแฟลชใหม่ และยังผ่านเกณฑ์ ≤ 30 วิ ของ Ledgerwood 2010)</td>
+</tr>
+<tr>
+<td><strong>microSD กล้องมีปัญหา / อัดไม่ติด</strong></td>
+<td>หน้าเว็บกล้องไม่ขึ้นสถานะอัด</td>
+<td>ตั้งมือถือบนขาตั้งอัดวิดีโอวัวเป้าหมายสำรองตาม <code>docs/VIDEO_ANNOTATION.md</code> (ถ่ายหน้าจอนาฬิกาวินาทีต้นคลิปทุกไฟล์)</td>
+</tr>
+<tr>
+<td><strong>ข้อมูลทดสอบในบ้านโผล่ปนเช้าวันติดตั้ง</strong></td>
+<td>กราฟเช้านั้นมีค่าก่อนเวลาติดตั้งจริง</td>
+<td>จดเวลาติดตั้งจริงไว้ แล้วลบเฉพาะแถวก่อนเวลาติดตั้งด้วย <code>farm_id</code> หลังจบวัน (SELECT ตรวจก่อน DELETE ใน transaction)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="ระยะ-5-วเคราะห-ตวเลขเปเปอร-820-ธ.ค.-แบงยอย-3-ชวงกนงานกองทายเดอน">ระยะ 5: วิเคราะห์ + ตัวเลขเปเปอร์ (8–20 ธ.ค. — แบ่งย่อย 3 ช่วงกันงานกองท้ายเดือน)</h3>
+<ul>
+<li><strong>ช่วง 5.1 (8–10 ธ.ค. — ตัวเลขฮาร์ดแวร์และเซ็นเซอร์เสร็จก่อน):</strong>
+<ol type="1">
+<li>รัน <code>hardware_report.js --json</code> ของวันที่ 6, วันที่ 7 และผล 5 ชม. ในบ้าน → ได้ตารางความพร้อมใช้งาน ความครบ ความหน่วง ปริมาณเน็ต และการรีบูต</li>
+<li>รัน <code>compare_sensor.js</code> เทียบ SHT40 กับเครื่องวัดอ้างอิง → ได้ MAE / bias ของ <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtext mathvariant="normal">RH</mtext><annotation encoding="application/x-tex">\text{RH}</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtext mathvariant="normal">THI</mtext><annotation encoding="application/x-tex">\text{THI}</annotation></semantics></math></li>
+</ol></li>
+<li><strong>ช่วง 5.2 (11–15 ธ.ค. — วิดีโออ้างอิง + ภาพคอกไทย + จุดตรวจ D2 วันที่ 15 ธ.ค.):</strong>
+<ol start="3" type="1">
+<li>แกะเวลาท่าวัวเป้าหมายจากวิดีโอวันที่ 7 ตาม <code>docs/VIDEO_ANNOTATION.md</code> → รัน <code>compare_video.js</code> เทียบความแม่นและความไวต่อรอบถ่าย (15/30/60/120/300 วิ) + นับจำนวนครั้งที่ระบบติดตามสลับตัว</li>
+<li>ตีกรอบภาพคอกไทยอย่างน้อย <strong>100 ภาพ</strong> (จากภาพที่ไม่ได้ใช้ฝึก) → รัน <code>eval_counts.js</code> รายงานความแม่นในคอกไทยจริง (เทียบทั้ง <code>480/0.25</code> ที่ใช้จริง และ <code>640/0.15</code>)</li>
+</ol></li>
+<li><strong>ช่วง 5.3 (16–20 ธ.ค. — กันชนเวลา / โมเดลรุ่น 2 ตาม Timebox):</strong>
+<ol start="5" type="1">
+<li><em>(ทำเฉพาะเมื่อข้อ 1–4 เสร็จครบก่อน 16 ธ.ค.)</em> Fine-tune โมเดลรุ่น 2 โดยแยกวันฝึก/วันทดสอบชัดเจน (เช่น ฝึกจากวันที่ 6 ทดสอบบนวันที่ 7) · <strong>กติกา Timebox:</strong> ถ้าถึง 17 ธ.ค. แล้วข้อ 1–4 ยังไม่นิ่ง ให้ตัดโมเดลรุ่น 2 เข้า "ที่จอดงาน" ทันที (เปเปอร์เน้นฮาร์ดแวร์ ตัวเลขข้อ 1–4 เพียงพอส่งงานประชุมแล้ว)</li>
+</ol></li>
+<li><strong>เกณฑ์จบระยะ 5:</strong> ตัวเลขครบตามข้อ 5–6 และทุกตารางสร้างซ้ำได้จากสคริปต์ใน repo</li>
+</ul>
+<h3 id="ระยะ-6-เอกสารสดทาย-2126-ธ.ค.-d3-อาจารยสงกอน-31-ธ.ค.">ระยะ 6: เอกสารสุดท้าย (21–26 ธ.ค.) + D3 → อาจารย์ส่งก่อน 31 ธ.ค.</h3>
+<ul>
+<li>เติมช่อง <code><span class="todo">[ต้องเติม]</span></code> ทั้งหมดใน <code>docs/paper/CowCare_AI_scope_and_technology.md</code> (ราคา BOM จากใบเสร็จจริง, ผลทดสอบ 5 ชม. ในบ้าน, ผลฟาร์ม 6–7 ธ.ค., ความแม่น SHT40, ผลเทียบวิดีโอ)</li>
+<li>สร้างไฟล์ <code>.html</code> / <code>.pdf</code> (<code>md_to_html.py</code>) และ <code>.docx</code> (<code>pandoc</code>) ใหม่ให้ตัวเลขตรงกันทุกไฟล์ → ส่งให้อาจารย์ตรวจทานก่อน 26 ธ.ค. (เผื่อเวลาแก้อีก 4–5 วันก่อนเส้นตาย 31 ธ.ค.)</li>
+</ul>
+<hr />
+</section>
+<section id="s6">
+<h2 id="หลกฐานฮารดแวรทเปเปอรตองม">5. หลักฐานฮาร์ดแวร์ที่เปเปอร์ต้องมี</h2>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>ตัวเลข</th>
+<th>วัดจาก</th>
+<th>เครื่องมือ</th>
+<th>สถานะ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ความพร้อมใช้งาน, ช่วงขาดการติดต่อ, การรีบูต + สาเหตุ</td>
+<td><code>tb_device_heartbeats</code></td>
+<td><code>hardware_report.js</code></td>
+<td>✅ พร้อม</td>
+</tr>
+<tr>
+<td>ความครบของค่าเซ็นเซอร์, ความหน่วง, ค่าที่ส่งย้อนหลัง</td>
+<td><code>tb_sensor_readings.received_at</code></td>
+<td><code>hardware_report.js</code></td>
+<td>✅ พร้อม</td>
+</tr>
+<tr>
+<td>ความครบของภาพ, server ยุ่ง, ขนาดภาพ, ความหน่วง</td>
+<td><code>tb_camera_frames</code></td>
+<td><code>hardware_report.js</code></td>
+<td>✅ พร้อม</td>
+</tr>
+<tr>
+<td>เวลาประมวลผลบน server</td>
+<td><code>detections.timing_ms</code></td>
+<td><code>hardware_report.js</code>, <code>rehearsal_report.js</code></td>
+<td>✅ พร้อม</td>
+</tr>
+<tr>
+<td>ปริมาณเน็ตต่อวัน</td>
+<td>ภาพวัดจริง + คำขออื่นประมาณ / สถิติเราเตอร์</td>
+<td><code>hardware_report.js</code></td>
+<td>✅ (ส่วนประมาณให้ระบุว่าประมาณ)</td>
+</tr>
+<tr>
+<td>การกู้ตัวเองหลังเน็ตหลุด/ไฟดับ</td>
+<td>การทดสอบระยะ 3 + heartbeat</td>
+<td>จดเวลา + <code>hardware_report.js</code></td>
+<td>⏳ รอทดสอบ</td>
+</tr>
+<tr>
+<td>ความแม่นเซ็นเซอร์เทียบเครื่องอ้างอิง</td>
+<td>ค่าคู่ SHT40 / อ้างอิง</td>
+<td><code>compare_sensor.js</code></td>
+<td>✅ พร้อม (รอค่าจริง)</td>
+</tr>
+<tr>
+<td>การใช้ไฟ (W, kWh/เดือน, ค่าไฟ)</td>
+<td>มิเตอร์ USB</td>
+<td>ตาราง</td>
+<td>⏳ รอของ</td>
+</tr>
+<tr>
+<td>ต้นทุนต่อฟาร์ม (BOM)</td>
+<td>ราคาที่ซื้อจริง</td>
+<td>ตาราง</td>
+<td>⏳ รอราคา</td>
+</tr>
+<tr>
+<td>ทำซ้ำได้ (แผนผังสาย ขา ขั้นตอนประกอบ)</td>
+<td>firmware README + รูปตอนประกอบ</td>
+<td>เอกสาร</td>
+<td>⏳ บางส่วน</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+</section>
+<section id="s7">
+<h2 id="สงทขอมล-2-วนใชในเปเปอรได-ไมได">6. สิ่งที่ข้อมูล 2 วันใช้ในเปเปอร์ได้ / ไม่ได้</h2>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>ใช้ได้</th>
+<th>ไม่ควรสรุป</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ระบบทำงานจริงในฟาร์ม: ความพร้อมใช้งาน, ข้อมูลครบ %, ความหน่วง, เน็ต, ไฟ</td>
+<td>วัวเครียดจากความร้อนหรือไม่ (ต้องหลายวัน)</td>
+</tr>
+<tr>
+<td>ความแม่นเซ็นเซอร์เทียบเครื่องอ้างอิง</td>
+<td>ความสัมพันธ์ THI–พฤติกรรมเชิงสถิติ (ช่วง THI แคบ)</td>
+</tr>
+<tr>
+<td>ความแม่นตรวจจับบนภาพคอกไทย (≥ 100 ภาพที่ไม่ได้ใช้ฝึก)</td>
+<td>ผลกับฟาร์มอื่น (ทดสอบฟาร์มเดียว แบ่งตามวัน)</td>
+</tr>
+<tr>
+<td>เวลานอน/ยืน/กินของวัว 1 ตัวเทียบวิดีโอ + ความไวต่อรอบถ่าย</td>
+<td>การเดิน (ประมาณจากภาพนิ่ง ยังไม่ผ่านการตรวจสอบ)</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+</section>
+<section id="s8">
+<h2 id="ฐานขอมลและทเกบไฟล">7. ฐานข้อมูลและที่เก็บไฟล์</h2>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>ข้อมูล</th>
+<th>ต่อวันที่ฟาร์ม (6 ชม., 15 วิ)</th>
+<th>หมายเหตุ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ค่าเซ็นเซอร์</td>
+<td>~1,440 แถว ≈ 0.35 MB</td>
+<td></td>
+</tr>
+<tr>
+<td>ผลกล้อง + ภาพที่ถึง server</td>
+<td>~1,440 แถว</td>
+<td>เล็กมาก</td>
+</tr>
+<tr>
+<td>heartbeat</td>
+<td>~72 แถว</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>ภาพทุกภาพ (Storage)</strong></td>
+<td>~1,440–1,920 ภาพ ≈ <strong>75–100 MB</strong> (วัดจริง ~51.5 KB/ภาพ) · เพดานสูงสุด ~430–560 MB (กรณีภาพสว่างรายละเอียดสูง 300 KB/ภาพ)</td>
+<td>Supabase ฟรี 1 GB → <strong>ยังต้องดึงและลบคืนวันที่ 6 ตามแผน</strong> เพื่อกันพื้นที่เต็มวันที่ 7</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>วัดขนาดภาพจริงตอนซ้อม (<code>hardware_report.js</code> ข้อ 3) แล้วคำนวณใหม่ ถ้าเกินให้ลดชั่วโมงเก็บทุกภาพ</li>
+<li>Migration: ไฟล์ SQL ใน <code>backend_node/migrations</code> → คุณรัน → ตรวจอ่านอย่างเดียว → จดในแผน</li>
+<li>Render $7 ใช้ถึงหลังวิเคราะห์เสร็จ แล้วลดกลับเป็นฟรี</li>
+</ul>
+<hr />
+</section>
+<section id="s9">
+<h2 id="ทจอดงาน-ไมทำกอนสงเปเปอร">8. ที่จอดงาน (ไม่ทำก่อนส่งเปเปอร์)</h2>
+<ul>
+<li><del>เก็บข้อมูลยาว 2–4 สัปดาห์</del> (7 ธ.ค.: ไปฟาร์มอีกไม่ได้ เขียนเป็นคำแนะนำในเปเปอร์ หัวข้อ 6.6) / เลือกภาพเก็บ dataset ต่อเนื่อง (กฎ + ความมั่นใจของ YOLO) / หน้า Dataset</li>
+<li>จำลายขนวัวตามท่า (ลดการติดตามผิดตัว)</li>
+<li>โมเดลรุ่น 2/3 จากภาพฟาร์ม (ถ้าไม่ทันในระยะ 5), เทียบ YOLOv8 / รุ่นใหญ่ / ขนาดภาพ 640, Albumentations, ติดป้ายอัตโนมัติ</li>
+<li>แยกท่าทางกับการกิน (โซนรางอาหาร) สำหรับวัวนอนกิน</li>
+<li>งานสัตวแพทย์: นิยามท่า, ตรวจป้าย, ความหมายของการเดิน</li>
+<li>LINE แจ้งเตือน (hackathon; ต้องเอา broadcast fallback ออกก่อน), UI เกษตรกรใหม่</li>
+<li>OTA / ตั้ง Wi-Fi หน้างานโดยไม่ต้องแฟลช</li>
+</ul>
+<hr />
+</section>
+<section id="s10">
+<h2 id="นวตกรรม-จดขาย">9. นวัตกรรม (จุดขาย)</h2>
+<p><strong>จุดขายหลัก:</strong> กล่องราคาถูกที่เกษตรกรรายย่อยติดตั้งได้เอง ไม่ต้องมีคอมพิวเตอร์ที่ฟาร์ม ไม่ติดอะไรกับตัววัว ใช้เน็ตน้อย (ภาพนิ่งทุก 15 วิ ผ่าน 4G) วัด THI ในคอกจริงต่อเนื่อง และ<strong>กู้ตัวเองได้</strong>เมื่อเน็ตหลุดหรือไฟดับ โดยมีตัวอย่างการใช้งานคือติดตามพฤติกรรมวัวรายตัวด้วยคลิกเดียวจากกล้องวงจรปิดทั่วไป</p>
+<hr />
+</section>
+<section id="s11">
+<h2 id="ความเสยงและแผนรบมอ">10. ความเสี่ยงและแผนรับมือ</h2>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>ความเสี่ยง</th>
+<th>รับมือ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>เวลาเหลือน้อย, 6–7 ธ.ค. ติดกัน</td>
+<td>หยุดแก้โค้ด 5 ธ.ค., ทดสอบความทนทานก่อนไป, คืนวันที่ 6 แก้ได้แค่ค่าตั้ง</td>
+</tr>
+<tr>
+<td>เห็นฟาร์มครั้งแรกวันที่ 6</td>
+<td>ขอรูป/ข้อมูลทาง LINE ก่อน, พกสายพ่วง ขาจับ เคเบิลไทร์ hotspot สำรอง</td>
+</tr>
+<tr>
+<td>เซ็นเซอร์ไม่ตรงรุ่น</td>
+<td>firmware ตรวจรุ่นจริงและอ่านได้ 4 ตระกูล, เปเปอร์ระบุรุ่นจริง</td>
+</tr>
+<tr>
+<td>เราเตอร์ 4G คนละวง IP / SSID</td>
+<td>ตั้งวงหรือ IP กล้องให้ตรงก่อนไป, แฟลช SSID จริง, พกโน้ตบุ๊ก + Arduino IDE</td>
+</tr>
+<tr>
+<td>เซิร์ฟเวอร์ไม่ทันที่ 15 วิ</td>
+<td>วัดตอนซ้อม → ถอยเป็น 30 วิ</td>
+</tr>
+<tr>
+<td>Storage 1 GB เต็มวันที่ 7</td>
+<td><code>free_collected.js</code> คืนวันที่ 6, วัดขนาดภาพจริงก่อน</td>
+</tr>
+<tr>
+<td>ติดตามวัวผิดตัว</td>
+<td>ตรวจทุก 30 นาที, เลือกใหม่ทันที, นับครั้งที่ผิดจากวิดีโอ (รายงานเป็นข้อจำกัด)</td>
+</tr>
+<tr>
+<td>เน็ตโน้ตบุ๊กต่อฐานข้อมูลช้า</td>
+<td>ใช้ hotspot มือถือ, สคริปต์ลองใหม่เอง</td>
+</tr>
+<tr>
+<td>ข้อมูลหาย</td>
+<td>สำเนา 2 ที่ก่อนลบ, สำรองฐานข้อมูลก่อนและหลังวันจริง</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+</section>
+<section id="s12">
+<h2 id="ตวเลขเรมตนของโมเดล-รน-1-yolo26m_480-ยดภาพ-conf-0.25">11. ตัวเลขเริ่มต้นของโมเดล (รุ่น 1: yolo26m_480, ยืดภาพ, conf 0.25)</h2>
+<div class="tbl"><table>
+<thead>
+<tr>
+<th>ชุดทดสอบ</th>
+<th>Precision</th>
+<th>Recall</th>
+<th>นับคลาด (ตัว/ภาพ)</th>
+<th>% นอนคลาด</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Roboflow ทั้งชุด (จำลองกล้อง 16:9)</td>
+<td>0.82</td>
+<td>0.78</td>
+<td>0.92</td>
+<td>6.2</td>
+</tr>
+<tr>
+<td>Roboflow ไม่นับภาพซ้ำ</td>
+<td>0.80</td>
+<td>0.72</td>
+<td>1.27</td>
+<td>7.6</td>
+</tr>
+<tr>
+<td>CBVD-5 กล้องที่กันไว้ (154 ภาพที่ไม่อยู่ในชุดฝึก)</td>
+<td>0.82</td>
+<td>0.70</td>
+<td>1.64</td>
+<td>10.7</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>ทดลองขนาดภาพเข้าโมเดลและเกณฑ์ความมั่นใจ (30 พ.ย., <code>eval_counts.js</code> + <code>EVAL_IMGSZ</code>/<code>EVAL_CONF</code>, NMS ไม่ดูท่า IoU 0.7 แบบที่ใช้จริง, โมเดลเดิม best1.pt ส่งออก ONNX ใหม่ที่ 480/640 · ไฟล์ 480 ที่ส่งออกใหม่ให้ผลตรงกับไฟล์ที่ใช้จริงทุกตัวเลข)</strong></p>
+<div class="tbl"><table style="width:100%;">
+<colgroup>
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+</colgroup>
+<thead>
+<tr>
+<th>ชุดภาพ</th>
+<th>ตั้งค่า</th>
+<th>Recall</th>
+<th>Precision</th>
+<th>วัวตัวเล็ก recall</th>
+<th>นับคลาด ตัว/ภาพ (เกิน+/ขาด−)</th>
+<th>เวลา M2 4 thread</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CBVD-5 กล้องที่ไม่เคยฝึก (154 ภาพ, 1,098 ตัว)</td>
+<td><strong>480 / 0.25 (ใช้อยู่)</strong></td>
+<td>0.70</td>
+<td>0.82</td>
+<td>0.42 (72/173)</td>
+<td>1.64 (−1.02)</td>
+<td>~150 ms</td>
+</tr>
+<tr>
+<td></td>
+<td>640 / 0.25</td>
+<td>0.73</td>
+<td>0.80</td>
+<td>0.46 (80/173)</td>
+<td>1.47 (−0.61)</td>
+<td>~275 ms</td>
+</tr>
+<tr>
+<td></td>
+<td>480 / 0.15</td>
+<td>0.75</td>
+<td>0.78</td>
+<td>0.50 (86/173)</td>
+<td>1.36 (−0.29)</td>
+<td>~160 ms</td>
+</tr>
+<tr>
+<td></td>
+<td><strong>640 / 0.15</strong></td>
+<td><strong>0.79</strong></td>
+<td>0.77</td>
+<td><strong>0.55 (95/173)</strong></td>
+<td><strong>1.27 (+0.18)</strong></td>
+<td>~285 ms</td>
+</tr>
+<tr>
+<td>Roboflow test (203 ภาพ, คอกเดียวกับชุดฝึก)</td>
+<td>480 / 0.25</td>
+<td>0.79</td>
+<td>0.82</td>
+<td>0.34 (30/87)</td>
+<td>0.90 (−0.20)</td>
+<td></td>
+</tr>
+<tr>
+<td></td>
+<td>640 / 0.15</td>
+<td>0.85</td>
+<td>0.75</td>
+<td>0.53 (46/87)</td>
+<td>1.00 (+0.65)</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>640 + conf 0.15 เจอวัวเพิ่มชัดที่สุดบนกล้องที่ไม่เคยเห็น (recall +0.09, วัวเล็ก +0.13) แลกกับกรอบเกิน (precision −0.05) และช้าลง ~1.9 เท่า (ยังทันรอบ 15 วิบนโน้ตบุ๊กสบาย)</li>
+<li>ยังไม่ได้ใช้จริง: ต้องให้ worker เลือกขนาด/เกณฑ์ได้ (env) และวัดซ้ำกับภาพฟาร์มจริง 6–7 ธ.ค. ก่อนเลือกค่าในเปเปอร์ | คลิปทุ่งหญ้า 3 คลิป (นอกขอบเขตการใช้งาน) | – | 0–0.32 | – | – | | <strong>ภาพคอกไทย (จากฟาร์ม)</strong> | รอ | รอ | รอ | รอ |</li>
+</ul>
+<hr />
+</section>
+<section id="s13">
+<h2 id="สถานะ">12. สถานะ</h2>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>ระยะ / งาน</th>
+<th>สถานะ</th>
+<th>หลักฐาน</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0–1. ทำให้นิ่ง + ซอฟต์แวร์พร้อม</td>
+<td>✅ เสร็จ (25 พ.ย.)</td>
+<td>เทสต์ทั้งหมดผ่าน, build ผ่าน, migration ตรวจแล้ว, Render $7 Live</td>
+</tr>
+<tr>
+<td>firmware 1.6.x (SHT40 + กู้ตัวเอง + ตรวจรุ่น + heater)</td>
+<td>1.6.0 merge แล้ว · 1.6.1 (รอบ 15 วิตามนาฬิกาคงที่) merge แล้ว · 1.6.2 (ค่าเซ็นเซอร์ไม่รอตอนกล้องส่งภาพ) แฟลชแล้ว · <strong>1.6.3 (กล้องตามนาฬิกาคงที่ + พักกล้องเมื่อ server ไม่พร้อม + ใช้เวลาหลังซิงก์ NTP) แฟลชแล้ว 29 พ.ย. merge แล้ว · </strong>1.6.4 (ลดกำลังส่ง Wi-Fi ตามสัญญาณ ลดไฟกระชาก) แฟลชแล้ว 29 พ.ย. 22:2x merge แล้ว** (<code>fw/1.6.4</code>)</td>
+<td>บอร์ดเจอ <code>sht4x at 0x44</code> (ของแท้), ค่าถึง server ~1.8 วิ, ทดสอบ heater แล้ว · รายงาน 24 ชม. (27 พ.ย.): heartbeat 288/288, รีบูต 0, เซ็นเซอร์ 5404/5760 = 93.8% เพราะ 1.6.0 ส่งรอบละ ~16 วิ (ไม่ใช่ข้อมูลหาย)</td>
+</tr>
+<tr>
+<td>2. ฮาร์ดแวร์พร้อม</td>
+<td>กล่อง + ไฟ 12 V ผ่าน (3 ธ.ค.) · ยังขาด: microSD/NTP กล้อง, เครื่องวัดอ้างอิง, มิเตอร์ไฟ, เราเตอร์ 4G</td>
+<td>ข้ามคืน 2–3 ธ.ค. 18.8 ชม. บนไฟ 12 V อย่างเดียว (ไม่เสียบ USB): รีบูต 0, เซ็นเซอร์ 4,513/4,513, ภาพ 622/622 ช่วงเสียบกล้อง (รอบ 60 วิ)</td>
+</tr>
+<tr>
+<td>3. ทดสอบระบบเต็ม 5 ชม.</td>
+<td><strong>ผ่าน (3 ธ.ค.)</strong> ช่วงปกติ + ซ้อมเหตุขัดข้องครบ · 4G/เครื่องอ้างอิง/มิเตอร์ไฟ ยังไม่ทำ</td>
+<td><code>hw_home_5h.json</code></td>
+</tr>
+<tr>
+<td>4. เตรียมออกเดินทาง + D1</td>
+<td>ยังไม่เริ่ม (3–5 ธ.ค.)</td>
+<td></td>
+</tr>
+<tr>
+<td>6 ธ.ค. ติดตั้ง + วันทดสอบ</td>
+<td><strong>เสร็จ</strong> (11:15–15:35 หลังล็อกมุมกล้อง) · ไม่ได้อัดวิดีโอ · ยังไม่ดึงภาพ Collect ลงเครื่อง/ลบบน Storage</td>
+<td><code>hardware_report.js</code> (<code>hardware_farm_2026-12-06.json</code>): รีบูต 0, เซ็นเซอร์ 1,040/1,040 (100%), ภาพ 991/1,040 (95.3%), ถ่ายถึง server มัธยฐาน 6.9 วิ, ≈ 1.8 GB/วัน · YOLO รายฝูง 988 ภาพ, Collect 954 ภาพ · ข้อมูลรายตัว "ฝาแผด" ใช้ได้แค่ 11:29:26–13:09:51 · ท่ากิน: ช่วงอาหารเม็ด 15:00 ระบบนับได้ 0% · รายละเอียดใน <code>HANDOFF.md</code> ข้อ 3</td>
+</tr>
+<tr>
+<td>7 ธ.ค. วันจริง + วิดีโอ</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>5. วิเคราะห์ + D2</td>
+<td>ยังไม่เริ่ม (8–20 ธ.ค.)</td>
+<td></td>
+</tr>
+<tr>
+<td>6. เอกสารสุดท้าย + D3</td>
+<td>ยังไม่เริ่ม (21–26 ธ.ค.)</td>
+<td></td>
+</tr>
+<tr>
+<td>performance หน้าเว็บ (27 พ.ย.)</td>
+<td>เสร็จ (<code>perf/frontend-load</code>)</td>
+<td>ไฟล์ที่ต้องโหลดก่อนเปิดหน้า 803 → 261 KB (gzip), กราฟโหลดเมื่อใช้, ภาพพื้นหลัง 6.3 MB → 174 KB, ไม่ยิง request ซ้ำ, หยุดดึงข้อมูลตอนแท็บซ่อน</td>
+</tr>
+<tr>
+<td>performance ฐานข้อมูล + ลบตารางที่ไม่ใช้ (27 พ.ย.)</td>
+<td>โค้ดเสร็จ (<code>perf/db-queries</code>) · รัน migration แล้ว (27 พ.ย.)</td>
+<td>วัดกับฐานข้อมูลจริง (63k แถว): ค่าล่าสุดของฟาร์ม 47 → 0.05 ms, ข้อมูล 24 ชม. 247 → 30 ms, Dashboard 122 → 0.07 ms · ลบ 6 ตาราง: tb_alerts, tb_ai_advices, tb_thi_forecasts, tb_behavior_logs, behavior_logs, tb_farmer_daily_actions</td>
+</tr>
+<tr>
+<td>เอกสารฮาร์ดแวร์ของเปเปอร์ (27 พ.ย.)</td>
+<td>ร่างเสร็จ (<code>docs/paper-hardware</code>) · รอราคาจริง/รุ่นเครื่องวัดจากผู้ใช้</td>
+<td>SHT40 + firmware 1.6.x, <code>wiring_diagram.svg</code>, BOM, หัวข้อ 5.5 วิธีประเมินฮาร์ดแวร์ (ไทย + อังกฤษ) · ไฟล์ .docx ยังเป็น SHT20</td>
+</tr>
+<tr>
+<td>ซ้อมกล้องรอบ 15 วิ ครั้งแรก (27 พ.ย. 20:20–21:35)</td>
+<td><strong>ไม่ผ่าน</strong> · สาเหตุยืนยันแล้ว: Render Out of memory (เกิน 512 MB)</td>
+<td>เซ็นเซอร์ 297/300 (99%, ส่งย้อนหลังจากคิว) · ภาพถึง server 135/300 (45%) เพราะ server ตอบ 502 ช่วงละ ~150 วิ · YOLO บน Render มัธยฐาน 0.9 วิ/ภาพ, ไม่เคยตอบ "ยุ่ง" · กล่องรีบูต 5 ครั้งตอน server 502 · <code>hardware_report.js</code> นับรีบูตติดกันได้แล้ว (<code>fix/hardware-report-reboots</code>)</td>
+</tr>
+<tr>
+<td>ทดสอบรอบ 60 วิ (28 พ.ย. 13:00–17:48)</td>
+<td><strong>ไม่ผ่าน</strong></td>
+<td>ภาพเข้า 243/292 (83%), server ตอบ 502 + กล่องรีบูต 7 ครั้ง · Render Events: Out of memory ซ้ำ → 512 MB ไม่พอสำหรับ YOLO26m ไม่ว่ารอบเท่าไร</td>
+</tr>
+<tr>
+<td>YOLO บนโน้ตบุ๊ก (<code>VISION_MODE=remote</code>, 29 พ.ย.)</td>
+<td>ใช้งานแล้ว (merge + ตั้ง env 12:38) · กันประมวลผลซ้ำเมื่อเปิด worker ซ้อน (<code>fix/vision-worker-claim</code>) merge แล้ว + ลบแถวซ้ำ · ซ้อม 15 วิผ่าน 29 พ.ย.</td>
+<td>server เก็บภาพเข้าคิว Storage → <code>local_vision_worker.js</code> บนโน้ตบุ๊กประมวลผลด้วยโค้ดชุดเดิม · RAM server ~100 MB (Linux 0.5 CPU) · M2 4 thread 0.144 วิ/ภาพ (<code>bench_vision.js</code>) · ไม่แก้ firmware / ไม่มี migration / ไม่แก้หน้าเว็บ</td>
+</tr>
+<tr>
+<td>หน้าเว็บ: ส่งออก CSV ทั้งคอก + กราฟวัวรายตัวแสดงเสมอ + แก้ฟอร์มกล้อง (30 พ.ย.)</td>
+<td>โค้ด + เทสต์เสร็จ (<code>fix/farm-detail-ui</code>) · merge แล้ว</td>
+<td>CSV ทั้งคอกรายภาพพร้อม THI ณ เวลาภาพ (<code>herdExport.js</code>, <code>test_herd_export.js</code>) · ตรวจบนเครื่องด้วย API จำลองแล้ว</td>
+</tr>
+<tr>
+<td>ซ้อมรอบ 15 วิ โหมด remote (29 พ.ย. 13:05–14:05)</td>
+<td><strong>ผ่าน 4/5</strong> (ข้อ "server ยุ่ง" ตัดสินไม่ได้ แต่ <code>tb_camera_frames</code> ทุกภาพ accepted 0 busy)</td>
+<td>เซ็นเซอร์ 240/240 (100%) · ภาพ 229/240 (95.4%) · YOLO มัธยฐาน 0.2 วิ · รับภาพจนได้ผล มัธยฐาน 5.2 วิ p90 7.4 วิ · heartbeat 12/12 ตอบ 200 · รีบูต 0 · ภาพที่ขาด 11 ภาพไม่ได้หาย: กล้องในกล่องเริ่มรอบใหม่นับจากเวลาเริ่มรอบก่อนและเช็กทุก 1 วิ รอบจริงเฉลี่ย ~15.7 วิ (ขาดช่วงเกิน 20 วิแค่ 1 ครั้ง) → แก้ใน firmware 1.6.3 แบบเดียวกับเซ็นเซอร์ 1.6.1</td>
+</tr>
+<tr>
+<td>ทดสอบ 5 ชม. ครั้งแรก (29 พ.ย. 15:10–20:10, fw 1.6.3)</td>
+<td><strong>ไม่ผ่าน · เจอปัญหาไฟเลี้ยง</strong></td>
+<td>16:13 ถอด USB จาก Mac กล่องเหลือไฟจากอะแดปเตอร์ 12 V → วงจรลดแรงดันในกล่อง → <strong>รีบูตวนทุก 30–60 วิ 134 ครั้ง</strong> (watchdog 119 / crash 15) เซ็นเซอร์ 66.9% ภาพ 52.4% · เสียบ USB กลับ (20:12) นิ่งทันที · สาเหตุ: ไฟกระชากตอนส่งภาพ Wi-Fi ทุก 15 วิ ชุด 12 V จ่ายไม่ทัน (ผลบนโต๊ะ 24 ชม. 26–27 พ.ย. ไม่ได้เปิดกล้อง จึงไม่เคยเจอ) · <strong>ต้องแก้ก่อนไปฟาร์ม: ใช้ที่ชาร์จ 5 V 2 A เข้า USB-C หรือแก้ชุด 12 V แล้วทดสอบ 1 ชม.</strong></td>
+</tr>
+<tr>
+<td>ทดสอบ 1 ชม. บนไฟ USB จาก Mac (29 พ.ย. 20:17–21:17, fw 1.6.3)</td>
+<td><strong>ผ่าน</strong></td>
+<td>รีบูต 0 · เซ็นเซอร์ 240/240 · ภาพ 239/240 (99.6%) · ภาพ 1 ภาพได้ 503 (Storage เก็บไม่สำเร็จชั่วขณะ) กล้องพัก 30 วิแล้วกลับมาเองตามที่ออกแบบ · ทดสอบส่องจอ laptop ที่เปิดวิดีโอวัว (20:37–20:41): ตรวจเจอ 1–4 ตัว กรอบขึ้นหน้าเว็บ = ทั้งเส้นทางทำงาน (ไม่ใช่ตัวเลขความแม่น)</td>
+</tr>
+<tr>
+<td>ทดสอบ 5 ชม. รอบ 15 วิ (3 ธ.ค. 15:27–20:27, fw 1.6.4, ไฟ 12 V อย่างเดียว, Collect Mode, Wi-Fi)</td>
+<td><strong>ผ่านช่วงปกติ</strong></td>
+<td>รีบูต 0 · heartbeat 60/60 · เซ็นเซอร์ 1,200/1,200 · ภาพ 1,200/1,200 · server ยุ่ง 0% · YOLO 0.2 วิ · รับภาพจนได้ผลมัธยฐาน 5.2 วิ · เน็ต ≈ 298 MB/วัน · ข้อจำกัด: กล้องไม่เห็นวัว (0 ตัวทุกภาพ) · ยังไม่ได้ใช้เราเตอร์ 4G และยังไม่มีค่าเครื่องอ้างอิง/มิเตอร์ไฟ</td>
+</tr>
+<tr>
+<td>ซ้อมเหตุขัดข้อง (3 ธ.ค. 21:21–23:01)</td>
+<td><strong>ผ่านครบ 5 ข้อ</strong></td>
+<td>หยุด worker ~1 นาที (21:21–21:22) ประมวลผลย้อนหลังครบ ไม่มีแถวซ้ำ · ถอด LAN กล้อง 5 นาที (21:28–21:33) ภาพขาดเฉพาะช่วงนั้น heartbeat ขึ้น CAM ERR เซ็นเซอร์ 24/24 กล้องกลับมาเอง · Restart Render (21:36) ไม่มีค่าหาย (Render รีสตาร์ตแบบไม่ดับ จึงไม่ได้จำลอง server ล่มจริง) · เน็ตดับ ~41 นาที (22:01–22:42, รีบูตเอง 22:29:50) คิวสูงสุด 169 ค่า ครบ 30 นาทีรีบูตเอง (เน็ตค้าง) เซ็นเซอร์ส่งย้อนหลังครบ 187/188 (99.5%, ค่าที่หายคือรอบ 22:29:50 ตรงจังหวะรีบูต) · ดึงปลั๊กกล่อง ~7 นาที (22:54–23:01) heartbeat แรกบอก power_on กลับมาส่งเอง</td>
+</tr>
+<tr>
+<td>ไฟ 12 V ต่อเนื่อง (29 พ.ย. 22:23 – 3 ธ.ค. 22:00, fw 1.6.4)</td>
+<td><strong>ผ่าน 95.6 ชม. ไม่รีบูต</strong></td>
+<td>heartbeat 1,147/1,147 uptime ไม่ลด · เซ็นเซอร์ 22,949/22,948 · หน่วยความจำคงที่ · ผู้ใช้ยืนยันไฟ 12 V อย่างเดียว · ข้อจำกัด: RSSI &gt; −60 dBm เกือบตลอด (กำลังส่ง Wi-Fi 11 dBm) ยังไม่ทดสอบที่กำลังส่งเต็ม → ที่ฟาร์มวางเราเตอร์ใกล้กล่อง</td>
+</tr>
+<tr>
+<td>ซิงก์เอกสารและเปเปอร์ (3 ธ.ค. ดึก)</td>
+<td>เสร็จ (<code>docs/sync-fixes-1203</code>)</td>
+<td>เปเปอร์: รอบภาพวันเก็บข้อมูล = 15 วิทุกจุด, หัวข้อ 5.5 มีผลในบ้าน 3 ธ.ค., ร่างอังกฤษเพิ่มกำลังส่ง Wi-Fi/ผลเบื้องต้น/แถบภาพแก้ตัว และแก้ข้อจำกัดว่า YOLO รันบนโน้ตบุ๊ก · สร้าง .docx ใหม่ · HANDOFF/WORK_CHECKPOINT: commit/branch ปัจจุบัน, ปิดงานที่ไม่ต้องทำแล้ว, เพิ่มทดสอบเราเตอร์ 4G</td>
+</tr>
+<tr>
+<td>ซ้อมวิเคราะห์ข้อมูล (4 ธ.ค. 00:30–01:30)</td>
+<td><strong>ผ่านทุกขั้น</strong></td>
+<td><code>compare_video.js</code> กับไฟล์รูปแบบเดียวกับที่ระบบส่งออก (BOM, บรรทัด #, 20 คอลัมน์) + ข้อผิดพลาดที่ใส่ไว้ล่วงหน้า → ตัวเลขตรงทุกช่อง (98.1%, ตารางสับสน, เวลารวม) · จดเวลาแบบเวลาในวิดีโอ/ป้ายภาษาไทยได้ผลเท่ากัน · <code>compare_sensor.js</code> จับคู่ค่าที่ส่งย้อนหลังได้ · CSV ทั้งคอก 1,947 แถวใน 1 วิ · <code>download_collected.js</code> 3,404 ไฟล์ (87 MB) ใช้ <strong>22.8 นาที</strong> · <code>prepare_annotation_set.js</code> 120 ภาพกระจายตามชั่วโมง · <code>free_collected.js</code> ตรวจอย่างเดียว ตรง 3,404/3,404 มีปัญหา 0 แล้วลบจริงตามที่ผู้ใช้อนุญาต (Storage เหลือใช้ ~88 MB) · <strong>ข้อจำกัด:</strong> ยังไม่เคยมีวัวเป้าหมายในฐานข้อมูลจริง จึงใช้ไฟล์จำลองแทน CSV รายภาพของจริง · <strong>จุดเสี่ยงที่เจอ:</strong> Excel แปลง/ตัดเวลา → ใช้ Google Sheets คอลัมน์ข้อความธรรมดา (<code>docs/VIDEO_ANNOTATION.md</code>)</td>
+</tr>
+<tr>
+<td>จัดโฟลเดอร์ docs (4 ธ.ค.)</td>
+<td>เสร็จ (<code>docs/archive-1204</code>)</td>
+<td>ย้ายไฟล์ที่ไม่ได้ใช้ไป <code>docs/archive/</code> (สเปกสูตรเก่าสมัย SHT20/fw 1.4.1, .docx ฉบับ SHT20, ภาพกราฟจำลอง, ชุดส่งฉบับก่อนรวม 26 ต.ค.) พร้อม README อธิบาย · แก้ลิงก์ที่ชี้ไฟล์เหล่านั้นแล้ว</td>
+</tr>
+<tr>
+<td>ล้างคำว่า SHT20 ที่ยังใช้อยู่ (4 ธ.ค.)</td>
+<td>เสร็จ (<code>fix/sht40-text-1204</code>)</td>
+<td>ข้อความหมายเหตุวิธีคำนวณบนหน้าเว็บ (<code>heatStress.js</code>) เปลี่ยนเป็น SHT40 ±0.2°C/±1.8%RH → THI ±0.4 (คำนวณแบบเดียวกับค่าเดิม ±0.7 ของ SHT20) · คอมเมนต์ <code>devices.js</code> · ย้าย <code>firmware/sensor_probe_scan</code> (เครื่องมือ RS485) ไป <code>firmware/archive/</code> · ที่เหลือเป็นบันทึกประวัติ (เปเปอร์, changelog firmware, โค้ดตรวจชิปปลอม, ชุดส่ง 23 พ.ย.) คงไว้</td>
+</tr>
+<tr>
+<td>สคริปต์ส่งออกฐานข้อมูล (4 ธ.ค.)</td>
+<td>เสร็จ (<code>feat/db-export-1204</code>)</td>
+<td><code>export_database.js</code> ส่งออกทุกตารางเป็น CSV (อ่านอย่างเดียว, กรองช่วงวันได้) + <code>manifest.json</code> · ไม่ส่งออกตารางผู้ใช้/สมาชิกฟาร์ม และคอลัมน์คีย์ รหัสผ่าน URL กล้อง ที่อยู่ เบอร์โทร · ทดลองกับฐานข้อมูลจริง: 13 ตาราง 22 MB จำนวนแถวตรงกับฐานข้อมูลทุกตาราง (ค่าเซ็นเซอร์ 103,788 แถว) กรองวันที่ 3 ธ.ค. ได้ 5,730 แถวตรงกัน · ใช้บน Windows ที่มีการ์ดจอได้โดยไม่ต้องมีคีย์ · คู่มือ <code>docs/DB_EXPORT_GUIDE.md</code> (เปิดด้วย pandas, จับคู่ THI กับพฤติกรรม, เทรน YOLO ด้วย CUDA) คัดลอกไปในทุกโฟลเดอร์ส่งออก โค้ดตัวอย่างรันกับข้อมูลจริงผ่าน</td>
+</tr>
+<tr>
+<td>ทดสอบนอกสถานที่ + วิดีโอ (5 ธ.ค.)</td>
+<td><strong>ผ่าน</strong></td>
+<td>เราเตอร์ SIM ยืม (วง <code>192.168.1.x</code>) ต่อได้หลังแก้รหัส Wi-Fi · ส่งภาพผ่าน 4G 3.6–6.2 วิ/ภาพ, worker ทำภาพละ ~5 วิ (YOLO 0.2 วิ) ตามทันรอบ 15 วิ · <strong>ตั้ง NTP กล้องแล้ว</strong> เวลาบนภาพตรง · <strong>ไม่ใช้ microSD:</strong> อัดวิดีโอด้วย ffmpeg บนโน้ตบุ๊กเครื่องที่ 2 ในวงแลนเดียวกัน (H.264 1080p 25 fps, speed 1.02x, ~1.5–2 GB/ชม.) ภาพนิ่งยังเข้าครบ · คำสั่งอยู่ใน <code>docs/HANDOFF.md</code> · วิดีโอเป็นของเสริม ground truth หลักคือคนนับจากภาพนิ่งชุดเดียวกับที่โมเดลเห็น</td>
+</tr>
+<tr>
+<td>แก้การแสดงผลหน้า farm_detail (6 ธ.ค.)</td>
+<td><strong>เสร็จ</strong></td>
+<td>กรอบวัวบนภาพล่าสุดมาจากภาพเดียวกับผลเสมอ (<code>latest/&lt;เวลาถ่าย&gt;.jpg</code> เก็บ 24 ภาพ + <code>image_path</code> ใน <code>latest.json</code>, หน้าเว็บรอภาพโหลดก่อนวาดกรอบ ไม่กะพริบ) · worker ไม่ลบภาพจากคิวจนกว่าจะเก็บเข้า <code>collect/</code> สำเร็จ (กันภาพ dataset หาย) · กราฟเส้นสะสม: ท่าที่เป็น 0 ทั้งวันเป็นเส้นประจางใต้เส้นอื่น · ไม่กระทบข้อมูลในฐาน</td>
+</tr>
+<tr>
+<td>งาน A: รายงานซ้อมนับ busy จาก <code>tb_camera_frames</code> + คำแนะนำ 5xx (2 ธ.ค.)</td>
+<td>เสร็จ (<code>chore/agent-tasks-1201</code>) · merge แล้ว</td>
+<td><code>rehearsalStats.js</code>, <code>rehearsal_report.js</code>, <code>test_rehearsal_stats.js</code> ผ่านเทสต์ทั้งหมด (ไม่ต่อฐานข้อมูลจริง)</td>
+</tr>
+<tr>
+<td>งาน B: ภาพล่าสุดหน้าเว็บอัปเดตตามรอบกล้อง ≥ 15 วิ + หยุดเมื่อแท็บซ่อน (2 ธ.ค.)</td>
+<td>เสร็จ (<code>chore/agent-tasks-1201</code>) · merge แล้ว</td>
+<td><code>CameraLatestView.vue</code> · <code>npx nuxi generate</code> ผ่าน · ตรวจบน localhost:3002 + stub:5099 เรียก <code>/cow-target</code> ทุก ~15 วิ (0 request ไป Render)</td>
+</tr>
+<tr>
+<td>งาน C: เอกสารเตรียมวันฟาร์ม (ไฟเลี้ยง, microSD, worker โน้ตบุ๊ก, ส่งออก CSV) (2 ธ.ค.)</td>
+<td>เสร็จ (<code>chore/agent-tasks-1201</code>) · merge แล้ว</td>
+<td>อัปเดต <code>docs/SITE_SURVEY_CHECKLIST.md</code> และ <code>docs/HARDWARE_TEST.md</code> (ทั้งสองไฟล์ไม่มี .html คู่กัน)</td>
+</tr>
+<tr>
+<td>งาน D: สร้าง <code>CowCare_AI_scope_and_technology.docx</code> ฉบับ SHT40/1.6.x (2 ธ.ค.)</td>
+<td>เสร็จ (<code>chore/agent-tasks-1201</code>) · merge แล้ว</td>
+<td>สร้างจาก <code>CowCare_AI_scope_and_technology.md</code> ด้วย pandoc (แปลง <code>wiring_diagram.svg</code> เป็น PNG ฝังในไฟล์, ครบ 13 ตาราง, คง <code><span class="todo">[ต้องเติม]</span></code> และคง <code>.docx</code> เดิมไว้)</td>
+</tr>
+<tr>
+<td>งาน V1: เชื่อมจอภาพกล้อง + คลิกเลือกวัวจากจอใหญ่ + กราฟอัปเดตสด 15 วิ + แถบ Collect Mode (2 ธ.ค.)</td>
+<td>✅ merge แล้ว (<code>d9ce977</code>)</td>
+<td><code>cowTarget.js</code>, <code>test_cow_target.js</code> (23/23 ผ่าน), <code>CameraLatestView.vue</code>, <code>CowTargetPicker.vue</code>, <code>CowBehaviorTimeline.vue</code>, <code>farm_detail-[id].vue</code> (<code>npx nuxi generate</code> ผ่าน, ไม่มีไฟล์เกิน 25 MiB)</td>
+</tr>
+<tr>
+<td>งาน V2: ปักหมุดแก้ระดับ 15 วิจาก <code>collect/</code> + สลับดูวัวหลายตัว + <code>repin_count</code> (3 ธ.ค.)</td>
+<td>✅ merge แล้ว (<code>de64491</code>)</td>
+<td><code>cameraSamples.js</code>, <code>cowTarget.js</code>, <code>cowBehaviorTimeline.js</code>, <code>test_cow_target.js</code>, <code>test_cow_behavior_timeline.js</code> (23/23 ผ่าน), <code>CowTargetPicker.vue</code>, <code>CowBehaviorTimeline.vue</code>, <code>CowDayImages.vue</code> (<code>npx nuxi generate</code> ผ่าน, ไม่มีไฟล์เกิน 25 MiB, ตรวจ localhost:3002 + stub:5099 ผ่าน 0 console error)</td>
+</tr>
+<tr>
+<td>กัน <code>local_vision_worker</code> ค้างเงียบ + เตือน <code>CAM ERR</code>/<code>CAM NET</code> หน้า Admin (3 ธ.ค.)</td>
+<td>✅ merge แล้ว (<code>e582cbb</code>)</td>
+<td><code>db.js</code>, <code>visionQueue.js</code>, <code>cameraSamples.js</code>, <code>local_vision_worker.js</code>, <code>deviceHealth.js</code>, <code>test_remote_vision.js</code>, <code>test_device_health.js</code> (23/23 ผ่าน)</td>
+</tr>
+<tr>
+<td>งาน V3: ปรับนิยาม 3 ท่าหลัก (<code>นอน / ยืนรวมดื่ม / กิน</code>) ระดับฝูง, เกษตรกร และ CSV + สร้าง <code>WORK_CHECKPOINT.md</code> (3 ธ.ค.)</td>
+<td>✅ merge แล้ว (<code>f7f1689</code>)</td>
+<td><code>cameraBehavior.js</code>, <code>farmer.js</code>, <code>herdExport.js</code>, <code>test_camera_behavior.js</code>, <code>test_herd_export.js</code> (24/24 ผ่าน), <code>CameraLatestView.vue</code>, <code>farm_detail-[id].vue</code>, <code>CowDayImages.vue</code></td>
+</tr>
+<tr>
+<td>งาน V4: สคริปต์เตรียม Dataset ตีกรอบ YOLO Pre-labels + สถิติความต่อเนื่องใน <code>compare_video.js</code> (3 ธ.ค.)</td>
+<td>✅ merge แล้ว (<code>0959f33</code>)</td>
+<td><code>prepare_annotation_set.js</code>, <code>test_prepare_annotation_set.js</code>, <code>videoValidation.js</code>, <code>compare_video.js</code>, <code>test_video_validation.js</code> (25/25 ผ่าน · ออฟไลน์ 100% ไม่แตะ DB)</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<footer>สร้างจาก PROJECT_PLAN.md ด้วย docs/tools/md_to_html.py</footer>
+</main>
+
+</body>
+</html>
