@@ -18,7 +18,8 @@ const RETRY_EVERY_MS = 60e3        // เทียบไม่สำเร็จ
 const MIN_INLIERS = 40
 const MIN_INLIER_RATIO = 0.3
 // เกินนี้ถือว่ากล้องขยับมากเกินจะเลื่อนเส้นตาม: ปิดเส้นราว (ไม่เปลี่ยนท่า) จนกว่าจะวัดเส้นใหม่
-const LIMITS = Object.freeze({ shift: 0.15, rotDeg: 8, scale: 0.12 })
+// aniso/shear: กันผลจับคู่ผิดที่บิดภาพ (ยืดแกนเดียว/เฉือน) ซึ่งกล้องจริงที่หมุนหรือเลื่อนทำไม่ได้
+const LIMITS = Object.freeze({ shift: 0.15, rotDeg: 8, scale: 0.12, aniso: 0.05, shear: 0.05 })
 const NOTICE_SHIFT = 0.005         // ขยับเกินนี้ (~7 px ที่ 1440) เขียน log ให้เห็น
 
 // ---------- pure: เมทริกซ์ affine บนพิกัดสัดส่วน 0-1 [a, b, c, d, e, f]: x' = a x + b y + c, y' = d x + e y + f ----------
@@ -38,24 +39,36 @@ const transformRail = (rail, m) => {
     return { x1: r4(x1), y1: r4(y1), x2: r4(x2), y2: r4(y2) }
 }
 
-/** ขนาดการขยับ: ระยะที่ปลายเส้นราวเลื่อนมากสุด (สัดส่วนความกว้างภาพ), มุมหมุน, สเกล */
-const describeShift = (m, rail) => {
-    const t = transformRail(rail, m)
-    const shift = Math.max(Math.hypot(t.x1 - rail.x1, t.y1 - rail.y1), Math.hypot(t.x2 - rail.x2, t.y2 - rail.y2))
+/**
+ * รูปทรงการขยับจากเมทริกซ์ "พิกเซล" (ก่อน toNormalized: บนภาพ 16:9 พิกัดสัดส่วนยืดแกน ทำให้มุมเพี้ยน)
+ * rot_deg = มุมหมุน, scale = สเกลเฉลี่ย, aniso = สเกล 2 แกนต่างกัน (สัดส่วน), shear = cos มุมระหว่างแกน (0 = ตั้งฉาก)
+ */
+const geometry = (px) => {
+    const [a, b, , d, e] = px
+    const sx = Math.hypot(a, d)
+    const sy = Math.hypot(b, e)
+    const r = (v, k) => Math.round(v * k) / k
     return {
-        shift: Math.round(shift * 1e4) / 1e4,
-        dx: Math.round(m[2] * 1e4) / 1e4,
-        dy: Math.round(m[5] * 1e4) / 1e4,
-        rot_deg: Math.round(Math.atan2(m[3], m[0]) * 180 / Math.PI * 100) / 100,
-        scale: Math.round(Math.hypot(m[0], m[3]) * 1000) / 1000
+        rot_deg: r(Math.atan2(d, a) * 180 / Math.PI, 100),
+        scale: r((sx + sy) / 2, 1000),
+        aniso: r(Math.abs(sx - sy) / ((sx + sy) / 2 || 1), 1000),
+        shear: r(Math.abs(a * b + d * e) / ((sx * sy) || 1), 1000)
     }
 }
 
+/** ระยะที่ปลายเส้นราวเลื่อนมากสุด (สัดส่วนความกว้างภาพ) + การเลื่อนของภาพ */
+const describeShift = (m, rail) => {
+    const t = transformRail(rail, m)
+    const shift = Math.max(Math.hypot(t.x1 - rail.x1, t.y1 - rail.y1), Math.hypot(t.x2 - rail.x2, t.y2 - rail.y2))
+    return { shift: Math.round(shift * 1e4) / 1e4, dx: Math.round(m[2] * 1e4) / 1e4, dy: Math.round(m[5] * 1e4) / 1e4 }
+}
+
 const withinLimits = (s) => s.shift <= LIMITS.shift && Math.abs(s.rot_deg) <= LIMITS.rotDeg && Math.abs(s.scale - 1) <= LIMITS.scale
+    && s.aniso <= LIMITS.aniso && s.shear <= LIMITS.shear
 
 /**
  * สถานะต่อฟาร์มหลังเทียบภาพ 1 ครั้ง
- * estimate = { ok, m, inliers, matches } หรือ { ok: false, reason }
+ * estimate = { ok, m, geom, inliers, matches } หรือ { ok: false, reason }  (geom จาก geometry() บนเมทริกซ์พิกเซล)
  * - aligned: เชื่อการเทียบ -> ใช้เส้นที่เลื่อนตาม
  * - moved:   เทียบได้แน่นอนแต่ขยับเกิน LIMITS -> ปิดเส้นราว
  * - เทียบไม่ได้ (มืด, ภาพเสีย): คงสถานะเดิมไว้ (กล้องขยับตอนกลางคืนน้อยมาก รอบถัดไปจะจับได้)
@@ -68,7 +81,7 @@ const nextState = (prev, estimate, rail, now) => {
         if (prev && prev.status !== 'unverified') return { ...prev, checked_at: now, last_error: reason, stale_since: prev.stale_since || now }
         return { status: 'unverified', m: IDENTITY, checked_at: now, last_error: reason, inliers: estimate.inliers || 0 }
     }
-    const shift = describeShift(estimate.m, rail)
+    const shift = { ...describeShift(estimate.m, rail), ...estimate.geom }
     return { status: withinLimits(shift) ? 'aligned' : 'moved', m: estimate.m, checked_at: now, verified_at: now, inliers: estimate.inliers, matches: estimate.matches, ...shift }
 }
 
@@ -90,7 +103,7 @@ const loadCv = () => {
 }
 
 const grayAt = async (jpeg, size) => {
-    const img = sharp(jpeg).greyscale()
+    const img = sharp(jpeg).rotate().greyscale()   // .rotate() = ตาม EXIF แบบเดียวกับ visionWorker
     const resized = size ? img.resize(size.w, size.h, { fit: 'fill' }) : img.resize(WORK_W)
     const { data, info } = await resized.raw().toBuffer({ resolveWithObject: true })
     return { data, w: info.width, h: info.height }
@@ -120,10 +133,12 @@ const match = (cv, ref, cur) => {
     try {
         bf.knnMatch(ref.des, cur.des, knn, 2)
         for (let i = 0; i < knn.size(); i++) {
-            const pair = knn.get(i)
-            if (pair.size() < 2) continue
-            const a = pair.get(0)
-            if (a.distance < 0.75 * pair.get(1).distance) { src.push(...ref.pts[a.queryIdx]); dst.push(...cur.pts[a.trainIdx]) }
+            const pair = knn.get(i)   // get() คืนสำเนา vector บน WASM heap: ต้อง delete ทุกตัว
+            try {
+                if (pair.size() < 2) continue
+                const a = pair.get(0)
+                if (a.distance < 0.75 * pair.get(1).distance) { src.push(...ref.pts[a.queryIdx]); dst.push(...cur.pts[a.trainIdx]) }
+            } finally { pair.delete() }
         }
     } finally { bf.delete(); knn.delete() }
     const n = src.length / 2
@@ -137,7 +152,8 @@ const match = (cv, ref, cur) => {
         if (!M.rows) return { ok: false, reason: 'หาการขยับไม่ได้', matches: n, inliers: 0 }
         let inliers = 0
         for (let i = 0; i < n; i++) inliers += inl.data[i] ? 1 : 0
-        return { ok: true, m: toNormalized(Array.from(M.data64F), cur.w, cur.h), inliers, matches: n }
+        const px = Array.from(M.data64F)
+        return { ok: true, m: toNormalized(px, cur.w, cur.h), geom: geometry(px), inliers, matches: n }
     } finally { s.delete(); d.delete(); inl.delete(); if (M) M.delete() }
 }
 
@@ -170,7 +186,7 @@ const estimate = async (farmId, jpeg) => {
 
 const logChange = (farmId, prev, next) => {
     const tag = `[FeedRail] ${farmId.slice(0, 8)}`
-    const moved = (s) => `เลื่อน ${(s.shift * 100).toFixed(1)}% หมุน ${s.rot_deg}° (จุดตรงกัน ${s.inliers})`
+    const moved = (s) => `เลื่อน ${(s.shift * 100).toFixed(1)}% หมุน ${s.rot_deg}° สเกล ${s.scale} บิด ${s.aniso}/${s.shear} (จุดตรงกัน ${s.inliers})`
     if (next.status === 'moved' && prev?.status !== 'moved') console.warn(`${tag} กล้องขยับมากเกินจะเลื่อนเส้นตาม: ${moved(next)} -> ปิดเส้นราว ต้องวัดเส้นใหม่ (scripts/feed_rail_site.js)`)
     else if (next.status === 'aligned' && (prev?.status !== 'aligned' || Math.abs(next.shift - prev.shift) > NOTICE_SHIFT) && next.shift > NOTICE_SHIFT) console.warn(`${tag} กล้องขยับ: ${moved(next)} -> เลื่อนเส้นราวตาม`)
     else if (next.status === 'aligned' && prev?.status === 'moved') console.log(`${tag} กล้องกลับมาตรงภาพอ้างอิง`)
@@ -201,7 +217,8 @@ const railFor = async (farmId, baseRail, jpeg, capturedAt) => {
         status: st.status,
         checked_at: new Date(st.checked_at).toISOString(),
         ...(st.verified_at ? { verified_at: new Date(st.verified_at).toISOString() } : {}),
-        ...(st.shift !== undefined ? { shift: st.shift, dx: st.dx, dy: st.dy, rot_deg: st.rot_deg, scale: st.scale } : {}),
+        ...(st.shift !== undefined ? { shift: st.shift, dx: st.dx, dy: st.dy, rot_deg: st.rot_deg, scale: st.scale, aniso: st.aniso, shear: st.shear } : {}),
+        ...(st.stale_since ? { stale_since: new Date(st.stale_since).toISOString() } : {}),
         inliers: st.inliers,
         ...(st.last_error ? { last_error: st.last_error } : {})
     }
@@ -214,6 +231,6 @@ const reset = () => { refs.clear(); states.clear(); pending.clear() }
 
 module.exports = {
     LIMITS, MIN_INLIERS, IDENTITY,
-    toNormalized, transformRail, describeShift, withinLimits, nextState,
+    toNormalized, transformRail, geometry, describeShift, withinLimits, nextState,
     refPath, estimate, railFor, reset
 }

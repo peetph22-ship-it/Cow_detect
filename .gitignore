@@ -65,3 +65,4 @@ VedioTestSimulator/
 
 # Feed rail reference frames (farm images, per machine)
 backend_node/data/feed_rail_ref/
+backend/training_archive/farm_v2/

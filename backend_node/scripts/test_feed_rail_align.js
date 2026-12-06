@@ -35,23 +35,30 @@ const frame = (left, top) => sharp(scene, { raw: { width: BIG_W, height: BIG_H, 
     assert.deepStrictEqual(A.transformRail(rail, A.IDENTITY), rail)
     const shift = [1, 0, 0.02, 0, 1, -0.01]
     assert.deepStrictEqual(A.transformRail(rail, shift), { x1: 0.57, y1: 0.36, x2: 0.6, y2: 0.99 })
-    assert.ok(A.withinLimits(A.describeShift(shift, rail)))
-    assert.ok(!A.withinLimits(A.describeShift([1, 0, 0.3, 0, 1, 0], rail)), 'เลื่อน 30% = ขยับเกิน')
-    const r = 10 * Math.PI / 180
-    assert.ok(!A.withinLimits(A.describeShift([Math.cos(r), -Math.sin(r), 0, Math.sin(r), Math.cos(r), 0], rail)), 'หมุน 10° = ขยับเกิน')
+    const flat = A.geometry(A.IDENTITY)
+    assert.ok(A.withinLimits({ ...A.describeShift(shift, rail), ...flat }))
+    assert.ok(!A.withinLimits({ ...A.describeShift([1, 0, 0.3, 0, 1, 0], rail), ...flat }), 'เลื่อน 30% = ขยับเกิน')
+    // มุมคิดจากเมทริกซ์พิกเซล: หมุนจริง 6° บนภาพ 1920x1080 ต้องได้ 6° (เดิมคิดหลังแปลงสัดส่วนได้ ~10.6°)
+    const rot = (deg) => { const r = deg * Math.PI / 180; return [Math.cos(r), -Math.sin(r), 0, Math.sin(r), Math.cos(r), 0] }
+    assert.strictEqual(A.geometry(rot(6)).rot_deg, 6)
+    assert.ok(A.withinLimits({ shift: 0, ...A.geometry(rot(6)) }), 'หมุน 6° อยู่ในเกณฑ์')
+    assert.ok(!A.withinLimits({ shift: 0, ...A.geometry(rot(10)) }), 'หมุน 10° = ขยับเกิน')
+    // จับคู่ผิดที่ยืดแกนเดียว/เฉือน กล้องจริงทำไม่ได้ -> ไม่เชื่อ
+    assert.ok(!A.withinLimits({ shift: 0, ...A.geometry([1, 0, 0, 0, 0.9, 0]) }), 'ยืดแกน y 10%')
+    assert.ok(!A.withinLimits({ shift: 0, ...A.geometry([1, 0.1, 0, 0, 1, 0]) }), 'เฉือน')
     // พิกเซล -> สัดส่วน: เลื่อน 96 px บนภาพกว้าง 960 = 0.1
     assert.deepStrictEqual(A.toNormalized([1, 0, 96, 0, 1, 54], 960, 540), [1, 0, 0.1, 0, 1, 0.1])
 
     // nextState: เทียบไม่ได้ครั้งแรก = unverified, หลังเคยเทียบได้ = คงสถานะเดิม
     const bad = { ok: false, reason: 'มืด' }
     assert.strictEqual(A.nextState(null, bad, rail, 0).status, 'unverified')
-    const good = A.nextState(null, { ok: true, m: shift, inliers: 300, matches: 320 }, rail, 0)
+    const good = A.nextState(null, { ok: true, m: shift, geom: flat, inliers: 300, matches: 320 }, rail, 0)
     assert.strictEqual(good.status, 'aligned')
     const kept = A.nextState(good, bad, rail, 60e3)
     assert.strictEqual(kept.status, 'aligned')
     assert.deepStrictEqual(kept.m, shift)
     assert.strictEqual(kept.last_error, 'มืด')
-    assert.strictEqual(A.nextState(null, { ok: true, m: shift, inliers: 30, matches: 300 }, rail, 0).status, 'unverified', 'จุดตรงกันน้อย = ไม่เชื่อ')
+    assert.strictEqual(A.nextState(null, { ok: true, m: shift, geom: flat, inliers: 30, matches: 300 }, rail, 0).status, 'unverified', 'จุดตรงกันน้อย = ไม่เชื่อ')
 
     // ไม่มีภาพอ้างอิง: เส้นตามค่าตั้ง ไม่โหลด OpenCV
     const none = await A.railFor(FARM, rail, await frame(200, 100), new Date(0))
