@@ -3,6 +3,7 @@
     "@google/generative-ai": "^0.24.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.2",
+    "@techstark/opencv-js": "^4.12.0-release.1",
     "authorization": "^1.0.9",
     "axios": "^1.20.0",
     "bcrypt": "^6.0.0",

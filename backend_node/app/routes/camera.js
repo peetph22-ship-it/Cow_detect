@@ -30,6 +30,7 @@ const { assignBoxIds } = require('../services/cowIdAssign')
 const { recordFrame } = require('../services/hardwareLog')
 const { applyFeedRail, summarize, toImageBoxes } = require('../services/visionPostprocess')
 const { feedRailFor } = require('../config/feedRail')
+const feedRailAlign = require('../services/feedRailAlign')
 
 // แปลง error ของ body parser (เช่น รูปเกิน 2MB) ให้ตอบเป็น JSON ที่ firmware อ่านได้
 const rawJpeg = express.raw({ type: ['image/jpeg', 'application/octet-stream'], limit: '2mb' })
@@ -160,14 +161,27 @@ let detectionsColumnReady = true
 
 // opts.collect = โหมดเก็บภาพทุกภาพเปิดอยู่ตอนรับภาพ, opts.receivedAt = เวลาที่ server รับภาพ (ใช้วัดเวลาประมวลผลรวมรอคิว)
 // ฟาร์มที่มีเส้นราวกั้นรางอาหาร: "กิน" ที่ไม่ยื่นเลยราวเปลี่ยนเป็นยืน แล้วนับใหม่ทั้งหมด (telemetry, ภาพเก็บ, ติดตามวัว ใช้ผลเดียวกัน)
-const gateByFeedRail = (farmId, result) => {
-    const rail = feedRailFor(farmId)
-    if (!rail || !Array.isArray(result.detections)) return
+// มีภาพอ้างอิงของฟาร์ม (feedRailAlign): เลื่อนเส้นตามกล้องที่ขยับ · ขยับเกินจะตามได้ = ไม่ใช้เส้นราว (ไม่เปลี่ยนท่า)
+// เทียบภาพพังด้วยเหตุใดก็ตาม = ใช้เส้นตามค่าตั้ง ไม่ให้ภาพนี้หลุด
+const gateByFeedRail = async (farmId, result, jpeg, capturedAt) => {
+    const base = feedRailFor(farmId)
+    if (!base || !Array.isArray(result.detections)) return
+    let rail = base
+    let align = null
+    try {
+        ({ rail, align } = await feedRailAlign.railFor(farmId, base, jpeg, capturedAt))
+    } catch (err) {
+        align = { status: 'error', last_error: err.message }
+    }
+    if (!rail) {
+        result.feed_rail = { ...base, applied: false, align }
+        return
+    }
     const g = applyFeedRail(result.detections, rail, vision.IMGSZ)
     Object.assign(result, summarize(g.detections), {
         detections: g.detections,
         boxes: toImageBoxes(g.detections, vision.IMGSZ),
-        feed_rail: { ...rail, at_rail: g.at_rail, reclassified: g.reclassified }
+        feed_rail: { ...rail, applied: true, at_rail: g.at_rail, reclassified: g.reclassified, ...(align ? { base, align } : {}) }
     })
 }
 
@@ -191,7 +205,7 @@ const processSnapshot = async (device, capturedAt, jpeg, opts = {}) => {
         throw err
     }
     result.timing_ms = { ...(result.timing_ms || {}), end_to_end: Date.now() - receivedMs }
-    gateByFeedRail(device.farmId, result)
+    await gateByFeedRail(device.farmId, result, jpeg, capturedAt)
     // เลขวัวทุกตัว (คงที่ข้ามภาพ) ก่อนบันทึก ภาพที่เก็บ/telemetry/ภาพล่าสุดจะได้มีเลขตรงกัน
     if (detectionsColumnReady) await assignBoxIds(device.farmId, capturedAt, result)
     // ผลของภาพที่เก็บ: บันทึกก่อนงานฐานข้อมูล (ฐานข้อมูลล้มก็ยังได้ภาพพร้อมผล)

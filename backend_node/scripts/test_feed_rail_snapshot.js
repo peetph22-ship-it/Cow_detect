@@ -1,7 +1,11 @@
 // เส้นราวผ่านเส้นทางรับภาพจริง (routes/camera.js processSnapshot): node backend_node/scripts/test_feed_rail_snapshot.js
 // ฟาร์มที่มีเส้นราว: "กิน" กลางคอกถูกนับเป็นยืนทั้งใน telemetry และ detections JSON ฟาร์มอื่น: ผลเหมือนเดิม
 const assert = require('assert')
+const fs = require('fs')
+const os = require('os')
 const path = require('path')
+// ไม่มีภาพอ้างอิง (ไม่ใช้ภาพจริงในเครื่อง): เส้นตามค่าตั้งตรง ๆ
+process.env.FEED_RAIL_REF_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rail-none-'))
 const { FEED_RAILS } = require('../app/config/feedRail')
 
 const RAIL_FARM = Object.keys(FEED_RAILS)[0]
@@ -54,6 +58,8 @@ const { _processSnapshot } = require('../app/routes/camera')
     assert.deepStrictEqual(rail.params.slice(3, 8), [3, 1, 1, 1, 0], 'กินกลางคอก 1 ตัว -> ยืน')
     assert.strictEqual(rail.detections.feed_rail.at_rail, 1)
     assert.strictEqual(rail.detections.feed_rail.reclassified, 1)
+    assert.strictEqual(rail.detections.feed_rail.applied, true)
+    assert.strictEqual(rail.detections.feed_rail.align, undefined)
     assert.deepStrictEqual(rail.detections.boxes.map(b => [b.cls, b.at_rail, b.model_cls]), [
         ['feeding', true, undefined], ['standing', false, 'feeding'], ['lying down', false, undefined]
     ])

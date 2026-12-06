@@ -62,3 +62,6 @@ backend/training_archive/db_export/
 
 # test videos for the simulator page (large, local only)
 VedioTestSimulator/
+
+# Feed rail reference frames (farm images, per machine)
+backend_node/data/feed_rail_ref/
