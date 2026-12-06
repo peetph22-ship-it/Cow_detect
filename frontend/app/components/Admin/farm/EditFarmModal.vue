@@ -244,6 +244,30 @@
           </select>
         </div>
 
+        <!-- ความสูงหลังคา + การระบายอากาศ: บริบทโรงเรือน ใช้อธิบายว่าทำไม THI เดียวกันมีผลต่อวัวไม่เท่ากัน -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-black text-[#4e6057] uppercase tracking-wider mb-1.5">
+              ความสูงหลังคา (ม.) <span class="normal-case font-medium text-[#718078]">(ไม่บังคับ)</span>
+            </label>
+            <input
+              v-model="form.barn_height_m"
+              type="number" min="1" max="30" step="0.1" inputmode="decimal" placeholder="เช่น 7.5"
+              class="w-full bg-white border border-[#e5ece9] rounded-[16px] px-4 py-3 text-sm font-medium text-[#1f3d34] focus:outline-none focus:border-[#24433a]" />
+          </div>
+          <div>
+            <label class="block text-xs font-black text-[#4e6057] uppercase tracking-wider mb-1.5">
+              การระบายอากาศ <span class="normal-case font-medium text-[#718078]">(ไม่บังคับ)</span>
+            </label>
+            <select
+              v-model="form.cooling_system"
+              class="w-full bg-white border border-[#e5ece9] rounded-[16px] px-4 py-3 text-sm font-medium text-[#1f3d34] focus:outline-none focus:border-[#24433a] cursor-pointer">
+              <option value="">ไม่ระบุ</option>
+              <option v-for="c in coolingOptions" :key="c" :value="c">{{ c }}</option>
+            </select>
+          </div>
+        </div>
+
         <!-- 4. เลือกอุปกรณ์ IoT (ไม่มี icon ใน option, ไม่มีระบุ serial, ไม่มีไม่มีอุปกรณ์, ไม่มีรูปดาว) -->
         <div>
           <label class="block text-xs font-black text-[#4e6057] uppercase tracking-wider mb-1.5 flex items-center justify-between">
@@ -470,6 +494,13 @@
 import { ref, computed, watch } from 'vue'
 import axios from 'axios'
 import { getNodeApiBase } from '../../../API/baseAPI'
+// ลมธรรมชาติ = ด้านข้างเปิด ไม่มีพัดลม · ค่าที่เคยบันทึกไว้แต่ไม่อยู่ในรายการยังเลือกค้างได้
+const COOLING_BASE = ['ลมธรรมชาติ (ด้านข้างเปิด)', 'พัดลม', 'พัดลม + พ่นน้ำ/หมอก', 'ระบบปิด (Evap)', 'อื่นๆ']
+const coolingOptions = computed(() => {
+  const cur = form.value?.cooling_system
+  return cur && !COOLING_BASE.includes(cur) ? [...COOLING_BASE, cur] : COOLING_BASE
+})
+
 // อ่าน base ตอน setup (ค่าคงที่ Admin ชี้ production เสมอในเบราว์เซอร์ แม้รันในเครื่อง)
 const Admin = `${getNodeApiBase()}/Admin`
 
@@ -514,6 +545,8 @@ const form = ref({
   milking_times: [],
   feeding_times: [],
   roof_type: '',
+  barn_height_m: '',
+  cooling_system: '',
   id_devices: '',
   has_camera: false,
   camera_name: '',
@@ -592,6 +625,8 @@ const loadFarmData = () => {
       feeding_times: Array.isArray(props.farm.feeding_times) ? [...props.farm.feeding_times] : [],
       // ค่าเดิมที่ระบบเคยใส่อัตโนมัติ ("สังกะสี (Zinc)") ไม่ใช่ค่าที่มีคนกรอก จึงแสดงเป็นไม่ระบุ
       roof_type: props.farm.roof_type && props.farm.roof_type !== 'สังกะสี (Zinc)' ? props.farm.roof_type : '',
+      barn_height_m: props.farm.barn_height_m != null ? String(Number(props.farm.barn_height_m)) : '',
+      cooling_system: props.farm.cooling_system || '',
       id_devices: props.farm.id_devices || '',
       has_camera: false,
       camera_name: `${props.farm.name_farms || 'ฟาร์ม'} Camera 1`,
@@ -735,6 +770,8 @@ const submitEdit = async () => {
       milking_times: form.value.milking_times.filter(Boolean),
       feeding_times: form.value.feeding_times.filter(Boolean),
       roof_type: form.value.roof_type || null,
+      barn_height_m: form.value.barn_height_m !== '' && Number(form.value.barn_height_m) > 0 ? Number(form.value.barn_height_m) : null,
+      cooling_system: form.value.cooling_system || null,
       id_devices: form.value.id_devices
     }
 
