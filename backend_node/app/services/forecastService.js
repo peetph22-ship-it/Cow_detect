@@ -295,13 +295,106 @@ const r1 = (v) => Math.round(v * 10) / 10
 const median = (arr) => { const a = [...arr].sort((x, y) => x - y); const m = Math.floor(a.length / 2); return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2 }
 const MODEL_LABEL = { ecmwf_ifs025: 'ECMWF', best_match: 'Open-Meteo best_match' }
 
+// ---- รายชั่วโมง 24 ชม. ข้างหน้า ----
+const HOURLY_AHEAD = 24
+const HOURLY_MIN_DAYS = 3              // ชั่วโมงของวันหนึ่งต้องมีคู่ (โรงเรือน, พยากรณ์) จากอย่างน้อย 3 วัน ถึงใช้ค่าเพี้ยนของชั่วโมงนั้นเอง
+const HOURLY_MIN_PAIRS = 12            // ไม่ถึงเกณฑ์รายชั่วโมง: ใช้ค่าเพี้ยนรวมทุกชั่วโมง ถ้ามีอย่างน้อย 12 คู่
+
+// 'YYYY-MM-DDTHH:00' เวลาไทย (รูปแบบเดียวกับเวลาใน Open-Meteo timezone=Asia/Bangkok)
+const bkkHourKey = (d) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+    }).formatToParts(d).map(x => [x.type, x.value]))
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:00`
+}
+
+// THI รายชั่วโมงจริงของโรงเรือน: key เวลาไทย -> THI (เฉพาะชั่วโมงที่มีค่าพอ) อ่าน hour_bucket แบบเดียวกับ farmDailyFromHourly
+const barnHourMap = (rows) => {
+    const out = new Map()
+    for (const r of rows) {
+        const thi = Number(r.avg_thi)
+        if (!Number.isFinite(thi) || !r.hour_bucket) continue
+        if (r.n != null && Number(r.n) < MIN_READINGS_PER_HOUR) continue
+        const t = new Date(r.hour_bucket)
+        const k = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}T${String(t.getHours()).padStart(2, '0')}:00`
+        out.set(k, thi)
+    }
+    return out
+}
+
+const clampBias = (v) => Math.max(-MAX_ABS_BIAS, Math.min(MAX_ABS_BIAS, v))
+
+/**
+ * THI รายชั่วโมง 24 ชม. ข้างหน้า ปรับตามโรงเรือนแยกตามชั่วโมงของวัน (pure function)
+ * ค่าเพี้ยนของชั่วโมง h = มัธยฐาน (ที่เคยพยากรณ์ล่วงหน้า 1 วัน - THI จริงของโรงเรือน) ณ ชั่วโมง h ใน 14 วันล่าสุด
+ *   เช่น โรงเรือนหลังคาสังกะสีร้อนกว่าข้างนอกมากตอนบ่าย แต่ใกล้กันตอนกลางคืน ค่าเดียวทั้งวันจะจับไม่ได้
+ * ชั่วโมงที่ยังมีข้อมูลไม่ถึง 3 วัน: ใช้ค่าเพี้ยนรวมทุกชั่วโมง (>= 12 คู่) -> ค่าเพี้ยนพื้นที่ (regionalBias) -> ไม่ปรับ
+ * คืน null ถ้าพยากรณ์ 24 ชม. ข้างหน้าไม่ครบ
+ */
+const buildHourlyForecast = ({ om, barnRows = [], profile = 'default', now = new Date(), regionalBias = null }) => {
+    const nowKey = bkkHourKey(now)
+    const next = hourlyThi(om, '').filter(x => x.t >= nowKey).slice(0, HOURLY_AHEAD)
+    if (next.length < HOURLY_AHEAD) return null
+    const issued = new Map(hourlyThi(om, '_previous_day1').map(x => [x.t, x.thi]))
+    const since = `${addDays(nowKey.slice(0, 10), -BIAS_WINDOW_DAYS)}T00:00`
+
+    const byHour = new Map()   // ชั่วโมง -> [{ diff, day }]
+    const all = []
+    const days = new Set()
+    for (const [k, thi] of barnHourMap(barnRows)) {
+        if (k >= nowKey || k < since || !issued.has(k)) continue
+        const diff = issued.get(k) - thi
+        const h = Number(k.slice(11, 13))
+        if (!byHour.has(h)) byHour.set(h, [])
+        byHour.get(h).push({ diff, day: k.slice(0, 10) })
+        all.push(diff)
+        days.add(k.slice(0, 10))
+    }
+    const overall = all.length >= HOURLY_MIN_PAIRS ? clampBias(median(all)) : null
+    const biasFor = (h) => {
+        const e = byHour.get(h) || []
+        if (new Set(e.map(x => x.day)).size >= HOURLY_MIN_DAYS) return { value: clampBias(median(e.map(x => x.diff))), source: 'hour' }
+        if (overall != null) return { value: overall, source: 'overall' }
+        if (regionalBias != null) return { value: regionalBias, source: 'regional' }
+        return { value: 0, source: 'none' }
+    }
+
+    const hours = next.map(x => {
+        const b = biasFor(Number(x.t.slice(11, 13)))
+        const predicted = r1(x.thi - b.value)
+        return { t: `${x.t}:00+07:00`, raw_thi: r1(x.thi), predicted_thi: predicted, bias: r1(b.value), bias_source: b.source, level: getRiskLevel(predicted, profile) }
+    })
+    const counts = { hour: 0, overall: 0, regional: 0, none: 0 }
+    for (const h of hours) counts[h.bias_source]++
+    const RANK = { hour: 3, overall: 2, regional: 1, none: 0 }
+    const source = hours.map(h => h.bias_source).reduce((a, b) => (RANK[b] < RANK[a] ? b : a))
+    const peak = hours.reduce((a, h) => (!a || h.predicted_thi > a.predicted_thi ? h : a), null)
+    const t = getThresholds(profile)
+    const method_th = {
+        hour: `ปรับตามโรงเรือนแยกรายชั่วโมงของวัน จากข้อมูลเซ็นเซอร์ ${days.size} วันล่าสุด`,
+        overall: `ปรับตามโรงเรือนด้วยค่าเพี้ยนเดียวทั้งวัน (${all.length} ชม. จาก ${days.size} วัน) บางชั่วโมงยังมีข้อมูลไม่ถึง ${HOURLY_MIN_DAYS} วัน จึงยังแยกรายชั่วโมงไม่ได้`,
+        regional: `ใช้ค่าเพี้ยนเฉลี่ยของพื้นที่ ยังไม่ได้ปรับตามโรงเรือน (ข้อมูลเซ็นเซอร์ ${all.length} ชม. ต้องมีอย่างน้อย ${HOURLY_MIN_PAIRS} ชม.)`,
+        none: `ยังไม่ได้ปรับตามโรงเรือน เป็นค่าพยากรณ์ข้างนอก (ข้อมูลเซ็นเซอร์ ${all.length} ชม. ต้องมีอย่างน้อย ${HOURLY_MIN_PAIRS} ชม.)`
+    }[source]
+    return {
+        source,
+        hours_by_source: counts,
+        days_used: days.size,
+        pairs_used: all.length,
+        method_th,
+        peak: peak ? { t: peak.t, predicted_thi: peak.predicted_thi, level: peak.level } : null,
+        hot_hours: hours.filter(h => h.predicted_thi >= t.moderate).length,
+        hours
+    }
+}
+
 /**
  * สร้างผลพยากรณ์แบบ hybrid (pure function ทดสอบได้โดยไม่ต้องมี DB/เน็ต)
  * om = ผลจาก fetchPreviousRuns, farmObs = Map(วันที่ -> THI เฉลี่ยจริงของโรงเรือน) หรือ farmDays (dailySeries)
  * barnWindows = ช่วงร้อน/เย็นจากข้อมูลโรงเรือนจริง (ถ้ามี ใช้แทนรูปทรงของพยากรณ์กลางแจ้ง)
  * คืน null ถ้าพยากรณ์ของวันข้างหน้าไม่ครบ (ให้ผู้เรียกลองแบบจำลองอื่น หรือใช้ baseline)
  */
-const buildHybridForecast = ({ farm, om, farmObs = null, farmDays = [], barnWindows = null, location, model = OM_MODEL, now = new Date() }) => {
+const buildHybridForecast = ({ farm, om, farmObs = null, farmDays = [], barnWindows = null, barnRows = [], location, model = OM_MODEL, now = new Date() }) => {
     const profile = getFarmProfile(farm)
     const today = bkkDate(now)
     const latest = hourlyThi(om, '')
@@ -402,6 +495,7 @@ const buildHybridForecast = ({ farm, om, farmObs = null, farmDays = [], barnWind
         peak_window: windows?.peak || null,
         cool_window: windows?.cool || null,
         windows_source: barnWindows ? 'barn_last_72h' : 'forecast',
+        hourly_24h: buildHourlyForecast({ om, barnRows, profile, now, regionalBias: regionalOk ? REGIONAL_BIAS[1] : null }),
         forecasts
     }
 }
@@ -433,7 +527,7 @@ const generateBaselineForecast = async (farm, endTime = new Date()) => {
     for (const model of [OM_MODEL, OM_FALLBACK_MODEL]) {
         try {
             const om = await fetchPreviousRuns(location.latitude, location.longitude, model, dayKey)
-            const hybrid = buildHybridForecast({ farm, om, farmObs: new Map(farmObs), barnWindows, location, model, now: endTime })
+            const hybrid = buildHybridForecast({ farm, om, farmObs: new Map(farmObs), barnWindows, barnRows, location, model, now: endTime })
             if (hybrid) return hybrid
         } catch (err) {
             apiError = err
@@ -459,6 +553,7 @@ module.exports = {
     fetchHourlyThi,
     buildBaselineForecast,
     buildHybridForecast,
+    buildHourlyForecast,
     fetchPreviousRuns,
     generateBaselineForecast,
     EVALUATION,
