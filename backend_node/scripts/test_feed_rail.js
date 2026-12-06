@@ -1,0 +1,55 @@
+// ทดสอบเส้นราวกั้นรางอาหาร: node backend_node/scripts/test_feed_rail.js
+// "กิน" ที่กรอบไม่ยื่นเลยราว -> ยืน (เก็บ model_cls), กรอบที่ยื่นเลยราว = at_rail, ท่าอื่นไม่ถูกแตะ
+const assert = require('assert')
+const { applyFeedRail, summarize, toImageBoxes, CLASS_NAMES, RAIL_MIN_OVERHANG } = require('../app/services/visionPostprocess')
+const { feedRailFor, FEED_RAILS } = require('../app/config/feedRail')
+
+const IMG = 480
+const C = Object.fromEntries(CLASS_NAMES.map((n, i) => [n, i]))
+// ราวเอียงจาก (0.5, 0) ลงมา (0.6, 1): ที่กลางภาพ (y = 0.5) ราวอยู่ที่ x = 0.55
+const rail = { x1: 0.5, y1: 0, x2: 0.6, y2: 1 }
+const box = (cls, x1, y1, x2, y2) => ({ cls: C[cls], score: 0.8, x1: x1 * IMG, y1: y1 * IMG, x2: x2 * IMG, y2: y2 * IMG })
+
+const dets = [
+    box('feeding', 0.30, 0.40, 0.62, 0.60),   // หัวยื่นเลยราว 0.07 -> ยังเป็นกิน, at_rail
+    box('feeding', 0.10, 0.40, 0.45, 0.60),   // กลางคอก -> ยืน
+    box('feeding', 0.30, 0.40, 0.555, 0.60),  // แตะราวแต่ยื่นไม่ถึงเกณฑ์ -> ยืน
+    box('standing', 0.30, 0.40, 0.70, 0.60),  // ยืนยื่นคอเลยราว: ท่าเดิม แต่นับ at_rail
+    box('lying down', 0.20, 0.80, 0.50, 1.0), // นอนในคอก: ไม่แตะ
+    box('feeding', 0.70, 0.30, 0.90, 0.50)    // ทั้งกรอบอยู่ขวาของราว (คอกข้าง): ไม่แตะ ไม่นับ at_rail
+]
+const g = applyFeedRail(dets, rail, IMG)
+assert.deepStrictEqual(g.detections.map(d => CLASS_NAMES[d.cls]), ['feeding', 'standing', 'standing', 'standing', 'lying down', 'feeding'])
+assert.deepStrictEqual(g.detections.map(d => d.at_rail), [true, false, false, true, false, undefined])
+assert.strictEqual(g.reclassified, 2)
+assert.strictEqual(g.at_rail, 2)
+assert.strictEqual(g.detections[1].model_cls, C.feeding)
+assert.strictEqual(g.detections[0].model_cls, undefined)
+assert.strictEqual(dets[1].cls, C.feeding, 'must not mutate the input')
+
+// เกณฑ์ยื่นเลยราวพอดี = นับว่าถึง
+const edge = applyFeedRail([box('feeding', 0.3, 0.4, 0.55 + RAIL_MIN_OVERHANG + 1e-9, 0.6)], rail, IMG)
+assert.strictEqual(CLASS_NAMES[edge.detections[0].cls], 'feeding')
+
+// นับใหม่หลังเปลี่ยนท่า + กรอบสัดส่วนพก at_rail / model_cls ไปด้วย
+const s = summarize(g.detections)
+assert.deepStrictEqual(s.counts, { drinking: 0, feeding: 2, lying: 1, standing: 3 })
+const b = toImageBoxes(g.detections, IMG)
+assert.strictEqual(b[1].model_cls, 'feeding')
+assert.strictEqual(b[1].at_rail, false)
+assert.strictEqual(b[0].model_cls, undefined)
+// กรอบที่ไม่ผ่านเส้นราวยังมีรูปแบบเดิม (ไม่มีฟิลด์เพิ่ม)
+assert.deepStrictEqual(Object.keys(toImageBoxes([box('standing', 0.1, 0.1, 0.2, 0.2)], IMG)[0]), ['cls', 'score', 'x1', 'y1', 'x2', 'y2'])
+
+// ราวแนวตั้ง (y1 === y2 ไม่หารศูนย์)
+const flat = applyFeedRail([box('feeding', 0.1, 0.4, 0.3, 0.6)], { x1: 0.5, y1: 0.5, x2: 0.5, y2: 0.5 }, IMG)
+assert.strictEqual(flat.reclassified, 1)
+
+// ค่าตั้งของฟาร์ม: มีเฉพาะฟาร์มที่วัดเส้นแล้ว ทุกค่าอยู่ในช่วง 0-1
+assert.strictEqual(feedRailFor('no-such-farm'), null)
+for (const r of Object.values(FEED_RAILS)) {
+    for (const v of [r.x1, r.y1, r.x2, r.y2]) assert.ok(v >= 0 && v <= 1)
+    assert.ok(r.y2 > r.y1)
+}
+
+console.log('test_feed_rail: all passed')

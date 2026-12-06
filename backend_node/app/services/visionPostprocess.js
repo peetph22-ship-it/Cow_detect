@@ -105,8 +105,42 @@ const toImageBoxes = (detections, imgsz) => {
         x1: r4(clamp(d.x1 / imgsz)),
         y1: r4(clamp(d.y1 / imgsz)),
         x2: r4(clamp(d.x2 / imgsz)),
-        y2: r4(clamp(d.y2 / imgsz))
+        y2: r4(clamp(d.y2 / imgsz)),
+        ...(d.at_rail !== undefined ? { at_rail: d.at_rail } : {}),
+        ...(d.model_cls !== undefined ? { model_cls: CLASS_NAMES[d.model_cls] } : {})
     }))
 }
 
-module.exports = { CLASS_NAMES, DETECT_OPTS, RESIZE_MODE, iou, decodeDetections, summarize, toImageBoxes }
+const FEEDING = CLASS_NAMES.indexOf('feeding')
+const STANDING = CLASS_NAMES.indexOf('standing')
+// กรอบต้องยื่นเลยเส้นราวอย่างน้อยเท่านี้ (สัดส่วนความกว้างภาพ ~17 px ที่ 1440) ถึงนับว่ายื่นหัวข้ามราว
+const RAIL_MIN_OVERHANG = 0.012
+
+/**
+ * เส้นราวกั้นรางอาหาร: rail = { x1, y1, x2, y2 } สัดส่วน 0-1 บนภาพ (จุดบนและจุดล่างของราว) รางอาหารอยู่ฝั่งขวาของเส้น
+ * ในคอกไม่มีอาหาร: วัวที่กรอบไม่ยื่นเลยราว "กิน" ไม่ได้ -> เปลี่ยนเป็นยืน (เก็บท่าเดิมไว้ใน model_cls)
+ * กรอบที่ยื่นเลยราว = at_rail (ยื่นคอออกไป ยังไม่ใช่หลักฐานว่ากิน: ท่ากินยังมาจากโมเดล)
+ * กรอบที่อยู่ฝั่งขวาของราวทั้งกรอบ (นอกคอกเรา เช่น คอกลูกวัว) ไม่แตะและไม่ใส่ at_rail
+ * คืนกรอบชุดใหม่ (ไม่แก้ของเดิม) + จำนวนที่ถูกเปลี่ยน + จำนวนที่อยู่ที่ราว
+ */
+const applyFeedRail = (detections, rail, imgsz) => {
+    const dy = rail.y2 - rail.y1
+    const railX = (y) => (dy ? rail.x1 + (rail.x2 - rail.x1) * (y - rail.y1) / dy : rail.x1)
+    let reclassified = 0
+    let atRail = 0
+    const out = detections.map(d => {
+        const x = railX((d.y1 + d.y2) / 2 / imgsz)
+        // กรอบทั้งกรอบอยู่ฝั่งรางอาหาร/คอกข้าง (เช่น ลูกวัวคอกขวา) = นอกคอกเรา: ไม่แตะ
+        if (d.x1 / imgsz >= x) return d
+        const reaches = d.x2 / imgsz - x >= RAIL_MIN_OVERHANG
+        if (reaches) atRail++
+        if (d.cls === FEEDING && !reaches) {
+            reclassified++
+            return { ...d, cls: STANDING, model_cls: FEEDING, at_rail: false }
+        }
+        return { ...d, at_rail: reaches }
+    })
+    return { detections: out, reclassified, at_rail: atRail }
+}
+
+module.exports = { CLASS_NAMES, DETECT_OPTS, RESIZE_MODE, RAIL_MIN_OVERHANG, iou, decodeDetections, summarize, toImageBoxes, applyFeedRail }

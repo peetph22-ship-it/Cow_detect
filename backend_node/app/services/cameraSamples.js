@@ -66,6 +66,8 @@ const buildSampleJson = (capturedAt, result, imgsz) => ({
     counts: result.counts,
     // boxes[].id = เลขวัวที่ระบบตั้ง (คงที่ข้ามภาพ ไม่ใช่เบอร์หู), next_cow_id = เลขถัดไปของฟาร์มนี้
     boxes: result.boxes || [],
+    // เส้นราวกั้นรางอาหาร (ถ้าฟาร์มนี้ตั้งไว้): at_rail = จำนวนวัวที่ยื่นเลยราว, reclassified = "กิน" ในคอกที่เปลี่ยนเป็นยืน
+    ...(result.feed_rail ? { feed_rail: result.feed_rail } : {}),
     ...(result.next_cow_id ? { next_cow_id: result.next_cow_id } : {})
 })
 

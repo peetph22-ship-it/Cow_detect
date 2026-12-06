@@ -28,6 +28,8 @@ const cowTarget = require('../services/cowTargetTracker')
 const { isCollecting } = require('../services/collectMode')
 const { assignBoxIds } = require('../services/cowIdAssign')
 const { recordFrame } = require('../services/hardwareLog')
+const { applyFeedRail, summarize, toImageBoxes } = require('../services/visionPostprocess')
+const { feedRailFor } = require('../config/feedRail')
 
 // แปลง error ของ body parser (เช่น รูปเกิน 2MB) ให้ตอบเป็น JSON ที่ firmware อ่านได้
 const rawJpeg = express.raw({ type: ['image/jpeg', 'application/octet-stream'], limit: '2mb' })
@@ -157,6 +159,18 @@ const TELEMETRY_INSERT_WITH_DETECTIONS_SQL = `
 let detectionsColumnReady = true
 
 // opts.collect = โหมดเก็บภาพทุกภาพเปิดอยู่ตอนรับภาพ, opts.receivedAt = เวลาที่ server รับภาพ (ใช้วัดเวลาประมวลผลรวมรอคิว)
+// ฟาร์มที่มีเส้นราวกั้นรางอาหาร: "กิน" ที่ไม่ยื่นเลยราวเปลี่ยนเป็นยืน แล้วนับใหม่ทั้งหมด (telemetry, ภาพเก็บ, ติดตามวัว ใช้ผลเดียวกัน)
+const gateByFeedRail = (farmId, result) => {
+    const rail = feedRailFor(farmId)
+    if (!rail || !Array.isArray(result.detections)) return
+    const g = applyFeedRail(result.detections, rail, vision.IMGSZ)
+    Object.assign(result, summarize(g.detections), {
+        detections: g.detections,
+        boxes: toImageBoxes(g.detections, vision.IMGSZ),
+        feed_rail: { ...rail, at_rail: g.at_rail, reclassified: g.reclassified }
+    })
+}
+
 const processSnapshot = async (device, capturedAt, jpeg, opts = {}) => {
     const receivedMs = (opts.receivedAt || new Date()).getTime()
     // อัปโหลดภาพไปพร้อมกับประมวลผล: ภาพไม่หายแม้โมเดลหรือฐานข้อมูลล้มเหลว
@@ -177,6 +191,7 @@ const processSnapshot = async (device, capturedAt, jpeg, opts = {}) => {
         throw err
     }
     result.timing_ms = { ...(result.timing_ms || {}), end_to_end: Date.now() - receivedMs }
+    gateByFeedRail(device.farmId, result)
     // เลขวัวทุกตัว (คงที่ข้ามภาพ) ก่อนบันทึก ภาพที่เก็บ/telemetry/ภาพล่าสุดจะได้มีเลขตรงกัน
     if (detectionsColumnReady) await assignBoxIds(device.farmId, capturedAt, result)
     // ผลของภาพที่เก็บ: บันทึกก่อนงานฐานข้อมูล (ฐานข้อมูลล้มก็ยังได้ภาพพร้อมผล)
