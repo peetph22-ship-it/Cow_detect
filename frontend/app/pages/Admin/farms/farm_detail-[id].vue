@@ -836,6 +836,12 @@
         </div>
       </div>
 
+      <!-- THI รายชั่วโมง 24 ชม. ข้างหน้า (forecastService.buildHourlyForecast) -->
+      <HourlyThiForecast
+        v-if="lstmForecast?.hourly_24h?.hours?.length && lstmForecast?.thresholds"
+        :hourly="lstmForecast.hourly_24h"
+        :thresholds="lstmForecast.thresholds" />
+
       <!-- Proactive Strategy Action Ribbon -->
       <div class="p-3.5 bg-white/5 rounded-2xl border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs relative z-10">
         <div class="flex items-center gap-2.5 text-white/90">
@@ -1478,6 +1484,7 @@ import CameraAuditAndThiAnalysis from '~/components/Admin/cctv/CameraAuditAndThi
 import CowBehaviorTimeline from '~/components/Admin/cctv/CowBehaviorTimeline.vue'
 import CameraLatestView from '~/components/Admin/cctv/CameraLatestView.vue'
 import HeatMethodNote from '~/components/common/HeatMethodNote.vue'
+import HourlyThiForecast from '~/components/Admin/farm/HourlyThiForecast.vue'
 import { calcThi, getRiskLevel, getThresholds, normalizeProfile, RISK_LABELS_TH, PROFILE_LABELS } from '~/utils/heatStress'
 
 definePageMeta({
