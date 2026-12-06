@@ -370,7 +370,7 @@
             <div class="flex items-center justify-between">
               <span class="text-white/60">ความสูงโรงเรือน:</span>
               <span class="font-bold text-white font-mono">
-                {{ farm?.barn_height_m ? Number(farm.barn_height_m).toFixed(1) + ' ม.' : '2.7 ม.' }}
+                {{ farm?.barn_height_m ? Number(farm.barn_height_m).toFixed(1) + ' ม.' : 'ไม่ระบุ' }}
               </span>
             </div>
 
@@ -378,7 +378,7 @@
             <div class="flex items-center justify-between">
               <span class="text-white/60">วัสดุมุงหลังคา:</span>
               <span class="font-bold text-white truncate max-w-[130px]">
-                {{ farm?.roof_type || 'สังกะสี (Zinc)' }}
+                {{ farm?.roof_type || 'ไม่ระบุ' }}
               </span>
             </div>
 
@@ -386,7 +386,7 @@
             <div class="flex items-center justify-between">
               <span class="text-white/60">ระบบระบายอากาศ:</span>
               <span class="font-bold text-white truncate max-w-[130px]">
-                {{ farm?.cooling_system || 'พัดลมระบายอากาศ' }}
+                {{ farm?.cooling_system || 'ไม่ระบุ' }}
               </span>
             </div>
 
