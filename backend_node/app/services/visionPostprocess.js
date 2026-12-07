@@ -179,4 +179,22 @@ const applyWaterZone = (detections, zone, imgsz) => {
     return { detections: out, water_drinking: waterDrinking }
 }
 
-module.exports = { CLASS_NAMES, DETECT_OPTS, RESIZE_MODE, RAIL_MIN_OVERHANG, WATER_MIN_COVER, iou, decodeDetections, summarize, toImageBoxes, applyFeedRail, applyWaterZone }
+// โซนที่ไม่ใช่วัว: กรอบที่พื้นที่ >= IGNORE_MIN_INSIDE อยู่ในโซนใดโซนหนึ่ง = ตัดทิ้ง (เช่น ต้นไม้นอกโรงเรือน) · 0.8 ไม่ใช่ 0.6: วัวนอนในซองหลังโซนคร่อมโซนได้ ~70%
+const IGNORE_MIN_INSIDE = 0.8
+const applyIgnoreZones = (detections, zones, imgsz) => {
+    let ignored = 0
+    const out = detections.filter(d => {
+        const area = (d.x2 - d.x1) * (d.y2 - d.y1) / (imgsz * imgsz)
+        if (area <= 0) return true
+        const inside = zones.some(z => {
+            const ix = Math.min(d.x2 / imgsz, z.x2) - Math.max(d.x1 / imgsz, z.x1)
+            const iy = Math.min(d.y2 / imgsz, z.y2) - Math.max(d.y1 / imgsz, z.y1)
+            return ix > 0 && iy > 0 && ix * iy / area >= IGNORE_MIN_INSIDE
+        })
+        if (inside) ignored++
+        return !inside
+    })
+    return { detections: out, ignored }
+}
+
+module.exports = { CLASS_NAMES, DETECT_OPTS, RESIZE_MODE, RAIL_MIN_OVERHANG, WATER_MIN_COVER, IGNORE_MIN_INSIDE, iou, decodeDetections, summarize, toImageBoxes, applyFeedRail, applyWaterZone, applyIgnoreZones }

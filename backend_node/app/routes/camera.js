@@ -28,8 +28,8 @@ const cowTarget = require('../services/cowTargetTracker')
 const { isCollecting } = require('../services/collectMode')
 const { assignBoxIds } = require('../services/cowIdAssign')
 const { recordFrame } = require('../services/hardwareLog')
-const { applyFeedRail, applyWaterZone, summarize, toImageBoxes } = require('../services/visionPostprocess')
-const { feedRailFor, waterZoneFor } = require('../config/feedRail')
+const { applyFeedRail, applyWaterZone, applyIgnoreZones, summarize, toImageBoxes } = require('../services/visionPostprocess')
+const { feedRailFor, waterZoneFor, ignoreZonesFor } = require('../config/feedRail')
 const feedRailAlign = require('../services/feedRailAlign')
 
 // แปลง error ของ body parser (เช่น รูปเกิน 2MB) ให้ตอบเป็น JSON ที่ firmware อ่านได้
@@ -180,7 +180,10 @@ const gateByFeedRail = async (farmId, result, jpeg, capturedAt) => {
         result.feed_rail = { ...base, applied: false, align }
         return
     }
-    const g = applyFeedRail(result.detections, rail, vision.IMGSZ)
+    // โซนที่ไม่ใช่วัว (7 ธ.ค. ต้นกล้วย): ตัดทิ้งก่อนตัดสินท่า เลื่อนตามกล้องชุดเดียวกับเส้นราว
+    const ignoreZones = ignoreZonesFor(farmId).map(z => feedRailAlign.transformBox(z, m))
+    const ig = applyIgnoreZones(result.detections, ignoreZones, vision.IMGSZ)
+    const g = applyFeedRail(ig.detections, rail, vision.IMGSZ)
     let detections = g.detections
     // โซนบ่อน้ำ (7 ธ.ค.): เลื่อนตามกล้องชุดเดียวกับเส้นราว · กล้องขยับเกิน (rail = null) ไม่ถึงตรงนี้
     const zoneBase = waterZoneFor(farmId)
@@ -195,7 +198,8 @@ const gateByFeedRail = async (farmId, result, jpeg, capturedAt) => {
         detections,
         boxes: toImageBoxes(detections, vision.IMGSZ),
         feed_rail: { ...rail, applied: true, at_rail: g.at_rail, reclassified: g.reclassified, rail_feeding: g.rail_feeding, ...(align ? { base, align } : {}) },
-        ...(water ? { water_zone: water } : {})
+        ...(water ? { water_zone: water } : {}),
+        ...(ignoreZones.length ? { ignore_zones: { zones: ignoreZones, ignored: ig.ignored } } : {})
     })
 }
 

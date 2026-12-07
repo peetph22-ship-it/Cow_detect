@@ -19,7 +19,18 @@ const WATER_ZONES = {
     '63e1196a-0a67-479f-8743-2d2e2cafd767': { x1: 0.121, y1: 0.569, x2: 0.203, y2: 0.681 }
 }
 
+/**
+ * โซนที่ไม่ใช่วัว (กรอบสัดส่วน 0-1 บนภาพอ้างอิงเดียวกับเส้นราว เลื่อนตามกล้องชุดเดียวกัน)
+ * กรอบที่พื้นที่ส่วนใหญ่อยู่ในโซนนี้ถูกตัดทิ้งก่อนนับ · ฟาร์มที่ไม่มีในนี้ = ไม่ใช้
+ */
+const IGNORE_ZONES = {
+    // สันทราย: ต้นกล้วยนอกโรงเรือนมุมซ้ายบน โมเดลจับเป็น "ยืน" 193 จาก 374 ภาพ (7 ธ.ค. 10:30-12:10)
+    // กรอบผิดบนภาพปัจจุบัน x 0.11-0.20, y 0.19-0.38 -> แปลงกลับเป็นพิกัดภาพอ้างอิง 10:22:29
+    '63e1196a-0a67-479f-8743-2d2e2cafd767': [{ x1: 0.115, y1: 0.225, x2: 0.228, y2: 0.432 }]
+}
+
 const feedRailFor = (farmId) => FEED_RAILS[farmId] || null
 const waterZoneFor = (farmId) => WATER_ZONES[farmId] || null
+const ignoreZonesFor = (farmId) => IGNORE_ZONES[farmId] || []
 
-module.exports = { FEED_RAILS, WATER_ZONES, feedRailFor, waterZoneFor }
+module.exports = { FEED_RAILS, WATER_ZONES, IGNORE_ZONES, feedRailFor, waterZoneFor, ignoreZonesFor }

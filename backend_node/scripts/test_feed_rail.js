@@ -77,6 +77,24 @@ const { waterZoneFor, WATER_ZONES } = require('../app/config/feedRail')
 assert.strictEqual(waterZoneFor('no-such-farm'), null)
 for (const z of Object.values(WATER_ZONES)) assert.ok(z.x1 < z.x2 && z.y1 < z.y2 && z.x1 >= 0 && z.y2 <= 1)
 
+// โซนที่ไม่ใช่วัว: กรอบที่อยู่ในโซน >= IGNORE_MIN_INSIDE ถูกตัดทิ้ง ไม่ว่าท่าไหน
+const { applyIgnoreZones, IGNORE_MIN_INSIDE } = require('../app/services/visionPostprocess')
+const iz = [{ x1: 0.1, y1: 0.2, x2: 0.2, y2: 0.4 }]
+const ig = applyIgnoreZones([
+    box('standing', 0.11, 0.21, 0.19, 0.39),   // ต้นกล้วยทั้งกรอบ -> ตัด
+    box('standing', 0.10, 0.22, 0.21, 0.41),   // อยู่ในโซน ~86% -> ตัด
+    box('standing', 0.10, 0.31, 0.20, 0.43),   // วัวนอนในซองหลัง คร่อมโซน 75% (เคสจริง 11:35:58) -> เก็บ
+    box('standing', 0.10, 0.36, 0.30, 0.60),   // วัวในซองข้างล่าง แตะขอบโซน -> เก็บ
+    box('lying down', 0.50, 0.50, 0.70, 0.70)  // ไกลโซน -> เก็บ
+], iz, IMG)
+assert.strictEqual(ig.ignored, 2)
+assert.deepStrictEqual(ig.detections.map(d => CLASS_NAMES[d.cls]), ['standing', 'standing', 'lying down'])
+assert.strictEqual(applyIgnoreZones([box('standing', 0.11, 0.21, 0.19, 0.39)], [], IMG).ignored, 0)
+assert.ok(IGNORE_MIN_INSIDE > 0.75 && IGNORE_MIN_INSIDE < 1)
+const { ignoreZonesFor, IGNORE_ZONES } = require('../app/config/feedRail')
+assert.deepStrictEqual(ignoreZonesFor('no-such-farm'), [])
+for (const zs of Object.values(IGNORE_ZONES)) for (const z of zs) assert.ok(z.x1 < z.x2 && z.y1 < z.y2 && z.x1 >= 0 && z.y2 <= 1)
+
 // ค่าตั้งของฟาร์ม: มีเฉพาะฟาร์มที่วัดเส้นแล้ว ทุกค่าอยู่ในช่วง 0-1
 assert.strictEqual(feedRailFor('no-such-farm'), null)
 for (const r of Object.values(FEED_RAILS)) {

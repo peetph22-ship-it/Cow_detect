@@ -70,6 +70,7 @@ const buildSampleJson = (capturedAt, result, imgsz) => ({
     ...(result.feed_rail ? { feed_rail: result.feed_rail } : {}),
     // โซนบ่อน้ำ (7 ธ.ค.): water_drinking = จำนวน "ยืน" ที่เปลี่ยนเป็นดื่มน้ำ
     ...(result.water_zone ? { water_zone: result.water_zone } : {}),
+    ...(result.ignore_zones ? { ignore_zones: result.ignore_zones } : {}),
     ...(result.next_cow_id ? { next_cow_id: result.next_cow_id } : {})
 })
 
