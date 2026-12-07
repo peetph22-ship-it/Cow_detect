@@ -160,7 +160,7 @@ const TELEMETRY_INSERT_WITH_DETECTIONS_SQL = `
 let detectionsColumnReady = true
 
 // opts.collect = โหมดเก็บภาพทุกภาพเปิดอยู่ตอนรับภาพ, opts.receivedAt = เวลาที่ server รับภาพ (ใช้วัดเวลาประมวลผลรวมรอคิว)
-// ฟาร์มที่มีเส้นราวกั้นรางอาหาร: "กิน" ที่ไม่ยื่นเลยราวเปลี่ยนเป็นยืน แล้วนับใหม่ทั้งหมด (telemetry, ภาพเก็บ, ติดตามวัว ใช้ผลเดียวกัน)
+// ฟาร์มที่มีเส้นราวกั้นรางอาหาร: "กิน" ที่ไม่ยื่นเลยราวเปลี่ยนเป็นยืน · "ยืน" ที่ยื่นเลยราวเปลี่ยนเป็นกิน (7 ธ.ค.) แล้วนับใหม่ทั้งหมด (telemetry, ภาพเก็บ, ติดตามวัว ใช้ผลเดียวกัน)
 // มีภาพอ้างอิงของฟาร์ม (feedRailAlign): เลื่อนเส้นตามกล้องที่ขยับ · ขยับเกินจะตามได้ = ไม่ใช้เส้นราว (ไม่เปลี่ยนท่า)
 // เทียบภาพพังด้วยเหตุใดก็ตาม = ใช้เส้นตามค่าตั้ง ไม่ให้ภาพนี้หลุด
 const gateByFeedRail = async (farmId, result, jpeg, capturedAt) => {
@@ -181,7 +181,7 @@ const gateByFeedRail = async (farmId, result, jpeg, capturedAt) => {
     Object.assign(result, summarize(g.detections), {
         detections: g.detections,
         boxes: toImageBoxes(g.detections, vision.IMGSZ),
-        feed_rail: { ...rail, applied: true, at_rail: g.at_rail, reclassified: g.reclassified, ...(align ? { base, align } : {}) }
+        feed_rail: { ...rail, applied: true, at_rail: g.at_rail, reclassified: g.reclassified, rail_feeding: g.rail_feeding, ...(align ? { base, align } : {}) }
     })
 }
 

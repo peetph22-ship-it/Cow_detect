@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🐄 CowCare AI — เฝ้าระวังความร้อนในโรงเรือนคู่กับพฤติกรรมโคนมรายตัว สำหรับฟาร์มรายย่อยในไทย</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: เอกสารคอลัมน์เดียว ส่วนไทยสำหรับอาจารย์ + ส่วนอังกฤษสำหรับคัดลอกลง paper */
+:root {
+  --bg: #f5f6f3; --paper: #ffffff; --ink: #18241f; --muted: #56655e; --line: #dde3dc;
+  --accent: #2f6b55; --accent-soft: #e5efe9; --todo-bg: #fdf3dc; --todo-ink: #7a5208;
+  --code-bg: #eef1ec;
+  --f-display: "Anuphan", "IBM Plex Sans Thai", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg:#121815; --paper:#19211d; --ink:#e6ece8; --muted:#9fb0a7; --line:#2c3832; --accent:#7fc4a5; --accent-soft:#213229; --todo-bg:#2f2614; --todo-ink:#f0c97a; --code-bg:#222c27; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg:#121815; --paper:#19211d; --ink:#e6ece8; --muted:#9fb0a7; --line:#2c3832; --accent:#7fc4a5; --accent-soft:#213229; --todo-bg:#2f2614; --todo-ink:#f0c97a; --code-bg:#222c27; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.75;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 64px; }
+main { max-width: 880px; margin: 0 auto; display: grid; gap: 24px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; line-height: 1.35; margin: 0; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); } h2 { font-size: 1.4rem; } h3 { font-size: 1.1rem; margin-top: 6px; }
+p { margin: 0; }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 22px clamp(16px, 4vw, 30px); display: grid; gap: 12px; min-width: 0; }
+.eyebrow { font-family: var(--f-mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.lede { color: var(--muted); max-width: 68ch; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: .92rem; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+th { font-family: var(--f-display); font-weight: 600; background: var(--accent-soft); }
+tr:last-child td { border-bottom: 0; }
+code { font-family: var(--f-mono); font-size: .85em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.todo { background: var(--todo-bg); color: var(--todo-ink); font-weight: 600; padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+.formula { font-family: var(--f-mono); background: var(--code-bg); padding: 10px 14px; border-radius: 8px; overflow-x: auto; font-size: .9rem; }
+.en { font-family: var(--f-body); }
+.en p, .en li { max-width: 72ch; }
+pre.mermaid { background: var(--paper); margin: 0; overflow-x: auto; text-align: center; }
+.note { background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; font-size: .95rem; }
+footer { color: var(--muted); font-size: .85rem; text-align: center; }
+nav ol { columns: 2; column-gap: 28px; } @media (max-width: 560px) { nav ol { columns: 1; } }
+nav a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+nav a:hover, nav a:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+.flow { display:flex; flex-wrap:wrap; gap:6px 8px; align-items:center; font-family:var(--f-display); font-size:.92rem; }
+.flow span:not([aria-hidden]) { background:var(--accent-soft); border-radius:99px; padding:3px 12px; }
+.flow span[aria-hidden] { color:var(--muted); }
+th.r, td.r { text-align:right; font-variant-numeric: tabular-nums; white-space:nowrap; }
+tr.total td { font-weight:700; border-top:2px solid var(--line); }
+tr.muted td { color:var(--muted); }
+details.spec { border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+details.spec summary { cursor:pointer; font-family:var(--f-display); font-weight:600; }
+details.spec ul { margin-top:8px; font-size:.92rem; }
+ol.refs { gap: 6px; } ol.refs li { font-size: .9rem; } ol.refs a { color: var(--accent); word-break: break-all; }
+
+img { max-width: 100%; height: auto; background: #fff; border-radius: 8px; }
+figure { margin: 0; display: grid; gap: 6px; } figcaption { color: var(--muted); font-size: .85rem; }
+blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; padding: 12px 16px; }
+@media print { body { background: #fff; padding: 0; } section { break-inside: auto; } nav { display: none; } }
+</style>
+</head>
+<body>
+<main>
+<header style="display:grid;gap:10px">
+  <h1>🐄 CowCare AI — เฝ้าระวังความร้อนในโรงเรือนคู่กับพฤติกรรมโคนมรายตัว สำหรับฟาร์มรายย่อยในไทย</h1>
+<p><a href="docs/PROJECT_PLAN.md"><img src="https://img.shields.io/badge/Status-Field_Trial_Prep-24433a?style=for-the-badge" alt="System Status" /></a> <a href="https://onnxruntime.ai/"><img src="https://img.shields.io/badge/Vision-YOLO26m_ONNX_(480px)_%2B_1--cow_tracking-d87939?style=for-the-badge" alt="Vision Engine" /></a> <a href="https://open-meteo.com/"><img src="https://img.shields.io/badge/Forecast-ECMWF_%2B_Sensor_Bias-19362e?style=for-the-badge" alt="Forecast Engine" /></a> <a href="https://nuxt.com/"><img src="https://img.shields.io/badge/Stack-Nuxt_4_%7C_Node.js_%7C_ESP32--S3_%7C_Supabase-3e7d4f?style=for-the-badge" alt="Stack" /></a></p>
+<blockquote>
+<p><strong>"วัดความร้อนจริงในคอก (อุณหภูมิ ความชื้น THI) พยากรณ์ล่วงหน้า 3 วัน และดูว่าวัวที่เราเลือก 1 ตัว นอน ยืน กิน เดิน นานแค่ไหน ที่ THI เท่าไหร่ — จากกล้องวงจรปิดธรรมดา คลิกเลือกวัวครั้งเดียว ไม่ต้องติดอุปกรณ์บนตัววัว และไม่เคลมตัวเลขเกินจริง"</strong></p>
+</blockquote>
+<hr />
+
+</header>
+<nav aria-label="สารบัญ"><section>
+  <h2 style="font-size:1.05rem">สารบัญ</h2>
+  <ol><li><a href="#s1">📌 1. เป้าหมายและแนวทางของโปรเจกต์</a></li><li><a href="#s2">🏛️ 2. สถาปัตยกรรมระบบตามที่ใช้งานจริง</a></li><li><a href="#s3">🧮 3. สูตรและเกณฑ์ความร้อน (`heatStress.js`, `heatMetrics.js`, `heatEvents.js`)</a></li><li><a href="#s4">📈 4. พยากรณ์ THI ล่วงหน้า 3 วัน (`forecastService.js`, `hybrid-ecmwf-bias-v1`)</a></li><li><a href="#s5">🎥 5. กล้องและพฤติกรรมวัวเป้าหมาย</a></li><li><a href="#s6">🗄️ 6. ข้อมูลและฐานข้อมูล</a></li><li><a href="#s7">📂 7. โครงสร้างโปรเจกต์</a></li><li><a href="#s8">🚀 8. เริ่มพัฒนา</a></li><li><a href="#s9">📚 9. เอกสารอ้างอิง</a></li></ol>
+</section></nav>
+<section id="s1">
+<h2 id="เปาหมายและแนวทางของโปรเจกต">📌 1. เป้าหมายและแนวทางของโปรเจกต์</h2>
+<h3 id="แนวทางทเปลยนไป-พ.ย.-2569">1.1 แนวทางที่เปลี่ยนไป (พ.ย. 2569)</h3>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;"></th>
+<th style="text-align: left;">เดิม</th>
+<th style="text-align: left;">ปัจจุบัน</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>ข้อมูลหลัก</strong></td>
+<td style="text-align: left;">อุณหภูมิ + ความชื้น → THI และพยากรณ์</td>
+<td style="text-align: left;"><strong>2 สายข้อมูลคู่กัน:</strong> THI ในคอก + <strong>ท่าทางของวัวเป้าหมาย 1 ตัว</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>บทบาทของกล้อง</strong></td>
+<td style="text-align: left;">นับวัวทั้งฝูงแยกท่า ใช้ตรวจความแม่นยำของระบบ</td>
+<td style="text-align: left;"><strong>ติดตามวัว 1 ตัวที่คลิกเลือกบนภาพ</strong> (ผูกเบอร์หู) แล้วสร้างไทม์ไลน์ นอน/ยืน/กิน/เดิน พร้อม THI ของแต่ละช่วง</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ผลลัพธ์ที่ใช้</strong></td>
+<td style="text-align: left;">ชั่วโมงเครียดของคอก</td>
+<td style="text-align: left;">ชั่วโมงเครียดของคอก <strong>+ เวลานอน/ยืนของวัวตัวนั้นเทียบกับ THI ขณะนั้น</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="ทำไมตองดทงความรอนและพฤตกรรม">1.2 ทำไมต้องดูทั้งความร้อนและพฤติกรรม</h3>
+<ol type="1">
+<li><strong>เกณฑ์ความเครียดความร้อนของโคนมลูกผสมไทย (Boonkum et al., 2011; 2024):</strong> น้ำนมเริ่มลดที่ THI เฉลี่ยรายวัน <strong>74</strong> (แม่โคสายเลือดโฮลสไตน์ <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>87.5</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">\ge 87.5\%</annotation></semantics></math> ท้องที่ 3 ขึ้นไป) จุดเริ่มเครียดระดับประชากร <strong>76</strong> และลดเร็วขึ้นเมื่อ THI <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>82</mn></mrow><annotation encoding="application/x-tex">\ge 82</annotation></semantics></math> ระบบเตือน <strong>ความเสี่ยงน้ำนมลด</strong> ตามระดับความร้อนสะสมจริง โดยไม่ระบุกิโลกรัมหรือเปอร์เซ็นต์ที่ไม่ได้วัด</li>
+<li><strong>THI บอกว่าคอกร้อนแค่ไหน แต่ไม่บอกว่าวัวแต่ละตัวรับมืออย่างไร:</strong> การเปลี่ยนเวลานอนพักและการยืนเป็นพฤติกรรมที่สังเกตได้จากกล้อง ระบบจึงบันทึกท่าทางของวัวเป้าหมายคู่กับ THI ทุกช่วงเวลา (ใช้เชิงพรรณนา ยังไม่สรุปว่าวัวเครียดจากข้อมูลวันเดียว)</li>
+<li><strong>การพักฟื้นตอนกลางคืน (Igono et al., 1992):</strong> นับชั่วโมงช่วง 22:00–06:00 น. ที่ THI ต่ำกว่า 74 (เกณฑ์เฝ้าระวังของระบบสำหรับโคลูกผสมไทย ไม่ใช่ค่าจาก Igono ซึ่งศึกษาโฮลสไตน์ในเขตทะเลทราย)</li>
+<li><strong>ความชื้นสูง (<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">RH</mtext><mo>≥</mo><mn>75</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">\text{RH} \ge 75\%</annotation></semantics></math>):</strong> แนะนำฉีดน้ำตัววัวเป็นช่วงร่วมกับพัดลมแรง แทนการพ่นหมอก (Penn State Extension)</li>
+<li><strong>ออกแบบสำหรับฟาร์มรายย่อย:</strong> เกษตรกรไม่ต้องกรอกข้อมูลรายวัน ใช้กล่องเซ็นเซอร์และกล้องวงจรปิดที่มีอยู่ ไม่ต้องใช้ปลอกคออัจฉริยะ</li>
+</ol>
+<h3 id="ขนตอนปจจบน">1.3 ขั้นตอนปัจจุบัน</h3>
+<p><strong>ทดลองภาคสนาม:</strong> ติดตั้งที่ฟาร์มโคนม (สันทราย เชียงใหม่) แล้ว <strong>6 ธ.ค. 2569</strong> (11:15–15:35: เซ็นเซอร์ครบ 1,040/1,040, ภาพ 991/1,040 = 95.3%, รีบูต 0 · ตัวเลขจาก <code>hardware_report.js</code>) วันเก็บข้อมูลจริงตามแผนคือ <strong>7 ธ.ค. 2569</strong> กล้องทุก 15 วินาที เซ็นเซอร์ทุก 15 วินาที เปเปอร์ (ผู้พัฒนาจะส่งเอง ยังไม่เลือกเวที) <strong>เน้นตัวกล่องอุปกรณ์</strong> (ความต่อเนื่อง ความครบของข้อมูล ความแม่นของเซ็นเซอร์ ปริมาณเน็ต การใช้ไฟ ต้นทุน) ส่วนพฤติกรรมวัวเป้าหมายเป็นตัวอย่างการใช้งาน</p>
+<p><strong>ผลทดสอบในบ้านล่าสุด (2–3 ธ.ค. 2569):</strong> กล่องบนไฟ 12 V จากอะแดปเตอร์อย่างเดียว 18.8 ชม. (firmware 1.6.4, รอบภาพ 60 วิ) ออนไลน์ 100% รีบูต 0 เซ็นเซอร์ 4,513/4,513 ภาพ 622/622 ช่วงเสียบกล้อง · <strong>3 ธ.ค. ทดสอบเต็ม 5 ชม. ที่รอบ 15 วิ (ไฟ 12 V อย่างเดียว):</strong> รีบูต 0 เซ็นเซอร์ 1,200/1,200 ภาพ 1,200/1,200 server ยุ่ง 0% · ซ้อมเหตุขัดข้อง 5 ข้อ (หยุด worker, ถอดกล้อง, Restart Render, เน็ตดับ 41 นาที, ดึงปลั๊ก) กลับมาเองทุกข้อ เซ็นเซอร์ส่งย้อนหลังครบ · <strong>4 ธ.ค. ซ้อมวิเคราะห์ข้อมูลครบทุกสคริปต์ผ่าน</strong> · <strong>รวมแล้วกล่องบนไฟ 12 V ไม่รีบูตต่อเนื่อง 95.6 ชม. (29 พ.ย.–3 ธ.ค.)</strong> รายละเอียด เกณฑ์ผ่านแต่ละระยะ และสถานะ ดูที่ <a href="docs/PROJECT_PLAN.md"><code>docs/PROJECT_PLAN.md</code></a> · ขั้นตอนหน้างานและคืนวันที่ 6 ดูที่ <a href="docs/SITE_SURVEY_CHECKLIST.md"><code>docs/SITE_SURVEY_CHECKLIST.md</code></a></p>
+<hr />
+</section>
+<section id="s2">
+<h2 id="สถาปตยกรรมระบบตามทใชงานจรง">🏛️ 2. สถาปัตยกรรมระบบตามที่ใช้งานจริง</h2>
+<pre class="text"><code>┌───────────────────────────────────────────────────────────────────────────────────┐
+│ ชั้นที่ 1: อุปกรณ์หน้างานในโรงเรือน (BARN EDGE)                                     │
+│                                                                                   │
+│  [ กล่อง ESP32-S3 (firmware 1.6.4) + หัววัด SHT40 (I2C, SDA 11 / SCL 12, ไฟ 3.3V) ]  │
+│    • ส่งอุณหภูมิ/ความชื้นทุก 15 วินาที ผ่าน HTTPS (ตรวจใบรับรอง + X-Device-Key)       │
+│    • เน็ตหลุด → เก็บลงแฟลช (LittleFS) แล้วทยอยส่งเมื่อเน็ตกลับมา                     │
+│    • รายงานสุขภาพกล่องทุก 5 นาที · watchdog รีบูตเมื่อค้าง · เน็ตค้าง 30 นาที = รีบูต   │
+│    • ดึงภาพนิ่ง JPEG จากกล้อง Dahua ในวงแลน (HTTP Digest) ตามรอบที่ตั้งจากหน้าเว็บ     │
+│      (15 วินาที–60 นาที; วันไปฟาร์มใช้ 15 วินาที, ค่าเริ่มต้นในเฟิร์มแวร์ 10 นาที)     │
+│  [ กล้องวงจรปิด Dahua DH-IPC-HFW2231TP-ZAS-S2 (สายแลน, IP 192.168.1.108) ]          │
+└─────────────────────────────────────────┬─────────────────────────────────────────┘
+                                          │ HTTPS POST
+                                          ▼
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│ ชั้นที่ 2: Backend (Node.js Express บน Render แพ็ก 0.5 CPU) + Supabase             │
+│                                                                                   │
+│  ความร้อน: heatStress / heatMetrics / heatEvents / forecastService / outdoorWeather │
+│  กล้อง:   VISION_MODE=remote (ใช้จริง): รับภาพ → คิว camera-samples/pending/       │
+│           → โน้ตบุ๊กรัน scripts/local_vision_worker.js (YOLO26m ONNX 4 thread)       │
+│           (Render 512 MB รัน YOLO เองไม่พอ: Out of memory ซ้ำ 27–28 พ.ย.)            │
+│           → เก็บกรอบวัวทุกตัวต่อภาพใน cctv_behavior_telemetry.detections             │
+│  วัวเป้าหมาย: cowTargetTracker (คลิกเลือก/ติดตามทุกภาพใหม่/คำนวณย้อนหลัง)             │
+│           → cowTracking (จับคู่ตำแหน่ง, รวมช่วงพฤติกรรม, การเดิน)                      │
+│           → cowBehaviorTimeline (ไทม์ไลน์ + THI ของแต่ละช่วง + สรุปเวลา)              │
+│  ภาพตัวอย่างรายชั่วโมง + JSON ผลโมเดล → Supabase Storage (camera-samples)            │
+│  โหมดเก็บภาพทุกภาพ (ช่วงเวลาที่ตั้ง) → camera-samples/collect/ (วันไปฟาร์ม)          │
+│  หลักฐานฮาร์ดแวร์: ทุก heartbeat (tb_device_heartbeats) + ทุกภาพที่ถึง server          │
+│           (tb_camera_frames: ขนาด เวลาถ่าย เวลารับ) → uptime ความครบ ปริมาณเน็ต ความหน่วง │
+│  งานสรุปรายวัน 20:00 น. (รันบน Render หรือเมื่อ ENABLE_DAILY_CRON=1 เท่านั้น)          │
+└─────────────────────────────────────────┬─────────────────────────────────────────┘
+                                          │ REST API (JWT)
+                                          ▼
+┌───────────────────────────────────────────────────────────────────────────────────┐
+│ ชั้นที่ 3: หน้าเว็บ Nuxt 4 บน Cloudflare Pages                                      │
+│  • เกษตรกร (/Farmer): สถานะตอนนี้, กราฟ THI 24 ชม./7 วัน/พยากรณ์, แจ้งเตือน, ประวัติ    │
+│  • ผู้ดูแล (/Admin/farms/farm_detail-*): ข้อมูลคอก + การ์ดพฤติกรรมวัวเป้าหมาย          │
+│    (คลิกเลือกวัวจากภาพล่าสุด/ย้อนหลัง, ไทม์ไลน์, รายชั่วโมง, THI ต่อช่วง, การเดิน)      │
+│  • ผู้ดูแล (/Admin/simulation): อัปโหลดวิดีโอ ตรวจจับท่าด้วยโมเดลเดียวกันในเบราว์เซอร์  │
+│  • ผู้ดูแล: ศูนย์แจ้งเตือน (ความร้อน + กล่องขาดการติดต่อ), อุปกรณ์ (ตั้งรอบถ่ายภาพ),    │
+│    ผู้ใช้, สมุดรายงานสหกรณ์                                                         │
+└───────────────────────────────────────────────────────────────────────────────────┘</code></pre>
+<hr />
+</section>
+<section id="s3">
+<h2 id="สตรและเกณฑความรอน-heatstress.js-heatmetrics.js-heatevents.js">🧮 3. สูตรและเกณฑ์ความร้อน (<code>heatStress.js</code>, <code>heatMetrics.js</code>, <code>heatEvents.js</code>)</h2>
+<p>คำนวณที่ Backend ที่เดียว ทุกหน้าใช้ตัวเลขชุดเดียวกัน และใช้เฉพาะข้อมูลจริง (<code>is_simulation = false</code>)</p>
+<h3 id="สมการ-thi-nrc-1971">3.1 สมการ THI (NRC, 1971)</h3>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext mathvariant="normal">THI</mtext><mo>=</mo><mo stretchy="false" form="prefix">(</mo><mn>1.8</mn><mo>×</mo><mi>T</mi><mo>+</mo><mn>32</mn><mo stretchy="false" form="postfix">)</mo><mo>−</mo><mo stretchy="false" form="prefix">(</mo><mn>0.55</mn><mo>−</mo><mn>0.0055</mn><mo>×</mo><mtext mathvariant="normal">RH</mtext><mo stretchy="false" form="postfix">)</mo><mo>×</mo><mo stretchy="false" form="prefix">(</mo><mn>1.8</mn><mo>×</mo><mi>T</mi><mo>−</mo><mn>26</mn><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">\text{THI} = (1.8 \times T + 32) - (0.55 - 0.0055 \times \text{RH}) \times (1.8 \times T - 26)</annotation></semantics></math></p>
+<ul>
+<li><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>T</mi><annotation encoding="application/x-tex">T</annotation></semantics></math>, <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mtext mathvariant="normal">RH</mtext><annotation encoding="application/x-tex">\text{RH}</annotation></semantics></math> จาก SHT40 (สเปกทั่วไป <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>±</mi><msup><mn>0.2</mn><mo>∘</mo></msup><mtext mathvariant="normal">C</mtext></mrow><annotation encoding="application/x-tex">\pm 0.2^\circ\text{C}</annotation></semantics></math> / <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>±</mi><mn>1.8</mn><mi>%</mi><mrow><mspace width="0.333em"></mspace><mtext mathvariant="normal"> RH</mtext></mrow></mrow><annotation encoding="application/x-tex">\pm 1.8\%\text{ RH}</annotation></semantics></math> ≈ THI <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>±</mi><mn>0.4</mn></mrow><annotation encoding="application/x-tex">\pm 0.4</annotation></semantics></math> ที่ 30 °C, 70 %RH; ความแม่นจริงในคอกวัดเทียบเครื่องอ้างอิงตอนทดสอบ) — สมการเดียวกับงานวิจัยโคนมไทย (Sae-tiao et al., 2019)</li>
+</ul>
+<h3 id="ระดบความเครยดความรอน-boonkum-et-al.-2011-2024">3.2 ระดับความเครียดความร้อน (Boonkum et al., 2011; 2024)</h3>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 22%" />
+<col style="width: 27%" />
+<col style="width: 27%" />
+<col style="width: 22%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">ระดับ (<code>riskLevel</code>)</th>
+<th style="text-align: center;">ค่าเริ่มต้น (<code>default</code>)</th>
+<th style="text-align: center;">ฝูง HF สูง <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>≥</mo><mn>87.5</mn><mi>%</mi></mrow><annotation encoding="application/x-tex">\ge 87.5\%</annotation></semantics></math> (<code>high_hf</code>)</th>
+<th style="text-align: left;">ความหมาย</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">🟢 ปกติ (<code>normal</code>)</td>
+<td style="text-align: center;">THI &lt; 74</td>
+<td style="text-align: center;">THI &lt; 72</td>
+<td style="text-align: left;">กินและพักผ่อนได้ปกติ</td>
+</tr>
+<tr>
+<td style="text-align: left;">🟡 เฝ้าระวัง (<code>mild</code>)</td>
+<td style="text-align: center;">74–75.9</td>
+<td style="text-align: center;">72–73.9</td>
+<td style="text-align: left;">น้ำนมเริ่มลดในแม่โคท้องที่ 3+ สายเลือด HF สูง</td>
+</tr>
+<tr>
+<td style="text-align: left;">🟠 เครียดจากความร้อน (<code>moderate</code>)</td>
+<td style="text-align: center;">76–81.9</td>
+<td style="text-align: center;">74–79.9</td>
+<td style="text-align: left;">จุดเริ่มเครียดระดับประชากรโคลูกผสมไทย</td>
+</tr>
+<tr>
+<td style="text-align: left;">🔴 วิกฤต (<code>severe</code>)</td>
+<td style="text-align: center;">≥ 82</td>
+<td style="text-align: center;">≥ 80</td>
+<td style="text-align: left;">น้ำนมลดเร็วขึ้นชัดเจน ต้องลดความร้อนทันที</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="ตวชวด">3.3 ตัวชี้วัด</h3>
+<ul>
+<li><strong>ถัง 5 นาที:</strong> เฉลี่ยค่าทุก 5 นาที ไม่เดาค่าในช่วงที่ไม่มีข้อมูล (กราฟเว้นว่าง ไม่ลากเส้นต่อ)</li>
+<li><strong>ความครบถ้วน (<code>coverage_pct</code>)</strong>, <strong>ชั่วโมงเครียด (<code>stress_hours</code>, THI ≥ moderate)</strong>, <strong>ชั่วโมงพักกลางคืน (<code>night_relief_hours</code>)</strong>, <strong>วันเครียดติดกัน (<code>stressStreak</code>)</strong>, <strong>ช่วงร้อนสุดของคอก (<code>peakWindow</code>)</strong></li>
+<li><strong>เหตุการณ์ (<code>heatEvents.js</code>):</strong> THI ≥ moderate ต่อเนื่อง ≥ 30 นาที = เหตุการณ์ความร้อน, ไม่มีข้อมูล &gt; 15 นาที = <strong>ขาดการติดต่อ</strong> (แสดงทั้งหน้าเกษตรกรและผู้ดูแล แม้กล่องเงียบนานกว่า 7 วัน)</li>
+</ul>
+<hr />
+</section>
+<section id="s4">
+<h2 id="พยากรณ-thi-ลวงหนา-3-วน-forecastservice.js-hybrid-ecmwf-bias-v1">📈 4. พยากรณ์ THI ล่วงหน้า 3 วัน (<code>forecastService.js</code>, <code>hybrid-ecmwf-bias-v1</code>)</h2>
+<p>พยากรณ์ THI เฉลี่ยรายวัน +1/+2/+3 วัน จาก <strong>Open-Meteo ECMWF (<code>ecmwf_ifs025</code>)</strong> หักลบค่าเพี้ยนมัธยฐานจากเซ็นเซอร์ฟาร์มย้อนหลัง <strong>3–14 วัน</strong> (วันที่ข้อมูล ≥ 20 ชม., จำกัด ±6 THI) ถ้าข้อมูลฟาร์มไม่ถึง 3 วันใช้ค่าเพี้ยนภาคเหนือ (<code>-1.41 / -1.37 / -1.32</code>) และถ้า API ขัดข้องถอยไปใช้ <code>best_match</code> หรือค่าเฉลี่ย 72 ชม. พร้อมแจ้งสาเหตุ</p>
+<p><strong>THI รายชั่วโมง 24 ชม. ข้างหน้า (7 ธ.ค., <code>buildHourlyForecast</code>, ฟิลด์ <code>hourly_24h</code> ในผลพยากรณ์ 3 วัน):</strong> ปรับตามโรงเรือนแยกตามชั่วโมงของวัน = มัธยฐาน (ค่าที่เคยพยากรณ์ล่วงหน้า 1 วัน − THI จริงในคอก) ของชั่วโมงนั้นใน 14 วันล่าสุด (ต้องมี ≥ 3 วัน) · ไม่ถึง = ค่าเดียวทั้งวัน (≥ 12 ชม.) → ค่าพื้นที่ → ไม่ปรับ (บอกบนการ์ดทุกกรณี) · แสดงเป็นกราฟใต้การ์ด 3 วันในหน้า farm_detail (<code>HourlyThiForecast.vue</code>) · ความแม่นรายชั่วโมงในโรงเรือนยังไม่ได้วัด · ฟาร์มสันทรายตอนนี้มีข้อมูลคอก 5 ชม. = ใช้ค่าพื้นที่</p>
+<p><strong>ทดสอบย้อนหลังกับสถานีสนามบินเชียงใหม่ (WMO 48327) 354 วัน</strong> (สคริปต์: <a href="backend/ml_lstm/forecast_eval/README.md"><code>backend/ml_lstm/forecast_eval/</code></a>)</p>
+<div class="tbl"><table style="width:100%;">
+<colgroup>
+<col style="width: 17%" />
+<col style="width: 21%" />
+<col style="width: 21%" />
+<col style="width: 21%" />
+<col style="width: 17%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">วิธี</th>
+<th style="text-align: center;">MAE +1</th>
+<th style="text-align: center;">MAE +2</th>
+<th style="text-align: center;">MAE +3</th>
+<th style="text-align: left;">หมายเหตุ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">ค่าเฉลี่ย 72 ชม.</td>
+<td style="text-align: center;">1.10</td>
+<td style="text-align: center;">1.38</td>
+<td style="text-align: center;">1.56</td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;">ECMWF ดิบ</td>
+<td style="text-align: center;">1.34</td>
+<td style="text-align: center;">1.32</td>
+<td style="text-align: center;">1.35</td>
+<td style="text-align: left;"></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>ECMWF + ปรับค่าเพี้ยน 14 วัน (ใช้จริง)</strong></td>
+<td style="text-align: center;"><strong>0.69</strong></td>
+<td style="text-align: center;"><strong>0.78</strong></td>
+<td style="text-align: center;"><strong>0.88</strong></td>
+<td style="text-align: left;">ระดับความเสี่ยงตรง 94% / 93% / 92%</td>
+</tr>
+<tr>
+<td style="text-align: left;">ECMWF + ปรับค่าเพี้ยน 3 วัน</td>
+<td style="text-align: center;">0.80</td>
+<td style="text-align: center;">0.92</td>
+<td style="text-align: center;">1.07</td>
+<td style="text-align: left;">เพิ่งติดตั้ง 3–8 วัน</td>
+</tr>
+<tr>
+<td style="text-align: left;">ECMWF + ค่าเพี้ยนภาค (2024)</td>
+<td style="text-align: center;">0.77</td>
+<td style="text-align: center;">0.83</td>
+<td style="text-align: center;">0.90</td>
+<td style="text-align: left;">ข้อมูลฟาร์มไม่ถึง 3 วัน</td>
+</tr>
+<tr>
+<td style="text-align: left;">LSTM (1,596 พารามิเตอร์, 3 seed)</td>
+<td style="text-align: center;">0.81</td>
+<td style="text-align: center;">0.89</td>
+<td style="text-align: center;">0.93</td>
+<td style="text-align: left;">แพ้ทุกระยะ จึงไม่ใช้</td>
+</tr>
+<tr>
+<td style="text-align: left;">GRU (1,212 พารามิเตอร์, 3 seed)</td>
+<td style="text-align: center;">0.88</td>
+<td style="text-align: center;">0.91</td>
+<td style="text-align: center;">0.91</td>
+<td style="text-align: left;">แพ้ทุกระยะ จึงไม่ใช้</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>ทำไมไม่ใช้ LSTM/GRU:</strong> ข้อมูลเทรนมีแค่ 275 ตัวอย่าง (ลำดับ 14 วัน) และแพ้วิธีปรับค่าเพี้ยนทั้ง 3 ระยะ ส่วน Bi-LSTM รุ่นเดิม (<code>lstmOnnxService.js</code>) เทรนจากข้อมูลสังเคราะห์และปิดไว้ (<code>ENABLE_LSTM=false</code>) ชื่อ <code>dailyLstmScheduler.js</code> และคอลัมน์ <code>lstm_forecast</code> เป็นชื่อเดิม ข้างในเก็บผลพยากรณ์ hybrid</p>
+</blockquote>
+<blockquote>
+<p><strong>ข้อจำกัด:</strong> วัดกับสถานีกลางแจ้ง ยังไม่ใช่โรงเรือน และระบบไม่ประเมินปริมาณน้ำนมที่ลดลง</p>
+</blockquote>
+<hr />
+</section>
+<section id="s5">
+<h2 id="กลองและพฤตกรรมววเปาหมาย">🎥 5. กล้องและพฤติกรรมวัวเป้าหมาย</h2>
+<h3 id="โมเดลตรวจจบ-visionservice.js-visionworker.js-visionpostprocess.js">5.1 โมเดลตรวจจับ (<code>visionService.js</code>, <code>visionWorker.js</code>, <code>visionPostprocess.js</code>)</h3>
+<ul>
+<li><strong>YOLO26m ONNX</strong> (<code>yolo26m_480.onnx</code>, อินพุต 480×480) เก็บใน Supabase Private Bucket ตรวจ SHA-256 รันบน worker thread</li>
+<li><strong>รันที่ไหน (<code>VISION_MODE</code>):</strong> Render แพ็ก 512 MB รัน YOLO เองไม่พอ (Out of memory ซ้ำทั้งรอบ 15 และ 60 วิ, 27–28 พ.ย.) จึงตั้ง <code>VISION_MODE=remote</code>
+<ul>
+<li>server รับภาพ → เก็บเข้าคิว <code>camera-samples/pending/</code> (<code>visionQueue.js</code>) → ตอบกล่อง 202 · RAM ของ server เหลือ ~100 MB (วัดบน Linux 0.5 CPU)</li>
+<li>โน้ตบุ๊กรัน <code>scripts/local_vision_worker.js</code> (เครื่องละ 1 ตัว มีไฟล์ล็อก) จองภาพ (ย้ายไป <code>processing/</code>) ตามลำดับเวลาถ่าย → <code>processSnapshot</code> ชุดเดียวกับ server (YOLO + เลขวัว + วัวเป้าหมาย + ภาพล่าสุด/ตัวอย่าง/เก็บทุกภาพ; ภาพล่าสุดเก็บเป็น <code>latest/&lt;เวลาถ่าย&gt;.jpg</code> คู่กับ <code>latest.json</code> กรอบจึงตรงภาพเสมอ; โหมดเก็บภาพต้องเก็บภาพเข้า <code>collect/</code> สำเร็จก่อนจึงลบออกจากคิว) → ลบออกจากคิว</li>
+<li>M2 4 thread 0.144 วิ/ภาพ (<code>scripts/bench_vision.js</code>) · โน้ตบุ๊กปิด/เน็ตหลุด/ต่อฐานข้อมูลไม่ได้ = ภาพรอในคิว (ไม่นับเป็นภาพเสีย) กลับมาแล้วทำต่อ · ภาพที่มีผลแล้วไม่ประมวลผลซ้ำ</li>
+<li><strong>เน็ตมหาวิทยาลัยบางที่บล็อก DNS ของ Supabase pooler</strong> (worker เขียนผลไม่ได้) → ใช้ hotspot มือถือ หรือตั้ง DNS เป็น 1.1.1.1 · ไม่ตั้ง <code>VISION_MODE</code> = รัน YOLO บน server แบบเดิม</li>
+</ul></li>
+<li><strong>4 ท่า:</strong> <code>drinking</code>, <code>feeding</code>, <code>lying down</code>, <code>standing</code> — NMS ไม่ดูท่า (<code>conf 0.25</code>, <code>IoU 0.70</code>) วัว 1 ตัว = 1 กรอบ</li>
+<li><strong>ย่อภาพแบบยืดเต็มกรอบ (<code>RESIZE_MODE = 'stretch'</code>)</strong> ให้ตรงกับภาพฝึก (Roboflow "Stretch") ใช้แบบเดียวกันทั้งเซิร์ฟเวอร์และหน้า simulator</li>
+<li><strong>เส้นราวกั้นรางอาหาร (ต่อฟาร์ม, <code>app/config/feedRail.js</code>):</strong> ในคอกไม่มีอาหาร กรอบ "กิน" ที่ไม่ยื่นเลยเส้นราว → นับเป็นยืน (เก็บท่าของโมเดลไว้ใน <code>model_cls</code>) · กรอบที่ยื่นเลยราวได้ <code>at_rail</code> = อยู่ที่ราว (ไม่ใช่หลักฐานว่ากิน ท่ากินยังมาจากโมเดล) · กรอบที่อยู่ฝั่งขวาของราวทั้งกรอบ (คอกลูกวัว) ไม่แตะ · ผลเก็บใน detections JSON (<code>feed_rail</code>) ไม่ต้อง migration · ย้ายกล้อง = ต้องวัดเส้นใหม่ · ลองย้อนหลัง: <code>scripts/feed_rail_replay.js</code> · <strong>7 ธ.ค. 10:4x ผู้ใช้สั่งหน้างาน: "ยืน" ที่ยื่นเลยราว → นับเป็นกิน</strong> (<code>rail_feeding</code>, <code>model_cls</code> = ยืน) เพราะโมเดลจับท่ากินที่ราวไม่ได้ · เป็นกติกาตัวแทน (proxy) ไม่ใช่การยืนยันว่ากินจริง (ป้ายวันที่ 6: กรอบยืน 92/360 ก็ยื่นเลยราว) · ภาพก่อนเวลาที่รีสตาร์ต worker ใช้กติกาเดิม
+<ul>
+<li><strong>เลื่อนเส้นตามกล้องที่ขยับ (<code>feedRailAlign.js</code>):</strong> ทุก 5 นาที เทียบภาพกับภาพอ้างอิงของฟาร์ม (<code>backend_node/data/feed_rail_ref/&lt;farm&gt;.jpg</code>, ไม่ commit) ด้วยจุดเด่นทั้งฉาก (ORB + RANSAC, <code>@techstark/opencv-js</code>) แล้วเลื่อนเส้นตาม · ขยับเกิน (เลื่อน &gt; 15%, หมุน &gt; 8°, สเกล &gt; 12%) = ปิดเส้นราว + log เตือน · เทียบไม่ได้ (มืด) = คงผลล่าสุด · ไม่มีภาพอ้างอิง = ใช้เส้นตามค่าตั้ง (Render ไม่โหลด OpenCV) · ตรวจ/ปรับหน้างาน: <code>node backend_node/scripts/feed_rail_site.js --latest</code></li>
+</ul></li>
+<li><strong>ส่งออก CSV:</strong> ทั้งคอกรายภาพ (เวลา, จำนวนวัวแต่ละท่า, % นอน, อุณหภูมิ/ความชื้น/THI ณ เวลาภาพ) ที่หน้า farm_detail ใต้กราฟ % โคนอนพัก · วัวรายตัว (รายภาพ/รายช่วง) ที่การ์ดพฤติกรรมวัวรายตัว</li>
+<li><strong>เก็บกรอบวัวทุกตัวทุกภาพ</strong> (<code>cctv_behavior_telemetry.detections</code>) เพื่อเลือกวัวย้อนหลัง แก้ตัวกลางทาง และใช้เป็นข้อมูลฝึกโมเดลต่อ แต่หน้า farm_detail <strong>แสดงเฉพาะวัวเป้าหมาย</strong></li>
+</ul>
+<h3 id="ตดตามวว-1-ตว-cowtargettracker.js-cowtracking.js-cowbehaviortimeline.js">5.2 ติดตามวัว 1 ตัว (<code>cowTargetTracker.js</code>, <code>cowTracking.js</code>, <code>cowBehaviorTimeline.js</code>)</h3>
+<ul>
+<li><strong>เลือกวัว:</strong> คลิกบนภาพล่าสุดหรือภาพย้อนหลัง พร้อมใส่ <strong>เบอร์หู/ชื่อ</strong> (<code>tb_cows.tag_id</code>, <code>name_cows</code>) ระบบคำนวณย้อนหลังจากภาพที่คลิกจนถึงปัจจุบัน แล้วติดตามต่อทุกภาพใหม่</li>
+<li><strong>วิธี <code>position-v2</code>:</strong> กล้องติดตาย จึงจับคู่จากตำแหน่ง (ซ้อนทับ 70% + ระยะใกล้ 30%) และคาดตำแหน่งตอนวัวเดิน — ถ้ามี 2 กรอบใกล้พอๆ กัน (เสี่ยงสลับตัว) ถือว่า <strong>"ไม่เห็นในภาพ" ไม่เดา</strong>; หายเกิน 15 นาที = หลุดการติดตาม</li>
+<li><strong>ช่วงพฤติกรรม:</strong> นอน / ยืน / กิน (ดื่มรวมกับยืน เพราะคลาสดื่มแม่นต่ำ) ตัดช่วงที่จุดกึ่งกลางระหว่างภาพ หายได้ 1 ภาพโดยไม่ตัดช่วง และภาพห่างเกิน 2.5 เท่าของรอบปกติ = ไม่มีข้อมูล</li>
+<li><strong>ทุกช่วงมี THI ขณะนั้น</strong> + เวลานอน/ยืน/กิน, นอนนานสุด, การเดิน (จากการขยับของตำแหน่งเท้าเทียบกับขนาดตัว เกณฑ์จากการสั่นของกรอบตอนวัวนอนนิ่ง)</li>
+<li><strong>ข้อจำกัดที่รู้:</strong> ติดตามด้วยตำแหน่งอย่างเดียว ถ้าวัวเป้าหมายนอนตรงที่วัวตัวอื่นเคยยืน อาจสลับตัว (กำลังทำแถบภาพยืนยัน + แก้ตัวกลางทาง)</li>
+</ul>
+<h3 id="หนา-simulator-adminsimulation">5.3 หน้า Simulator (<code>/Admin/simulation</code>)</h3>
+<p>อัปโหลดวิดีโอ → ตรวจจับ 4 ท่าในเบราว์เซอร์ด้วยโมเดลและวิธีย่อภาพเดียวกับเซิร์ฟเวอร์ (onnxruntime-web, WebGPU/WASM) วิดีโอไม่ถูกส่งขึ้นเซิร์ฟเวอร์</p>
+<h3 id="ความแมนยำ-ตรงไปตรงมา">5.4 ความแม่นยำ (ตรงไปตรงมา)</h3>
+<p>ชุดทดสอบเดิม (Roboflow 203 ภาพ) <strong>มาจากกล้องเดียวกับชุดฝึกเกือบทั้งหมด และ 22% เป็นภาพเกือบซ้ำกับภาพฝึก</strong> ตัวเลข mAP50 0.720 จึงเป็นความแม่นในคอกที่โมเดลเคยเห็น ไม่ใช่คอกใหม่</p>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 21%" />
+<col style="width: 26%" />
+<col style="width: 26%" />
+<col style="width: 26%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">ชุดทดสอบ (conf 0.25, ใช้ขั้นตอนเดียวกับเซิร์ฟเวอร์)</th>
+<th style="text-align: center;">Precision</th>
+<th style="text-align: center;">Recall</th>
+<th style="text-align: center;">นับวัวคลาด (ตัว/ภาพ)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Roboflow ทั้งชุด (จำลองภาพกล้อง 16:9)</td>
+<td style="text-align: center;">0.82</td>
+<td style="text-align: center;">0.78</td>
+<td style="text-align: center;">0.92</td>
+</tr>
+<tr>
+<td style="text-align: left;">Roboflow เฉพาะภาพที่ไม่ซ้ำกับชุดฝึก</td>
+<td style="text-align: center;">0.80</td>
+<td style="text-align: center;">0.72</td>
+<td style="text-align: center;">1.27</td>
+</tr>
+<tr>
+<td style="text-align: left;">CBVD-5 มุมกล้องที่กันไว้ (154 ภาพ)</td>
+<td style="text-align: center;">0.82</td>
+<td style="text-align: center;">0.70</td>
+<td style="text-align: center;">1.64</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>เมื่อเจอวัวแล้ว <strong>ระบุท่าถูก:</strong> นอน 99%, กิน 98%, ยืน 93% — ความผิดพลาดหลักคือ <strong>หาวัวไม่ครบ</strong> โดยเฉพาะวัวตัวเล็ก/ไกล (กว้าง &lt; 6% ของภาพ เจอ ~30%)</li>
+<li>ชุดฝึกเดิมตีกรอบไม่ครบ (เทียบกับ CBVD-5 บนภาพเดียวกัน 969 ภาพ: ไม่มีกรอบ 2,481 ตัว, กรอบรวมหลายตัว 281 กรอบ) — กำลังฝึกรุ่น 2 จากชุดรวมที่ใช้กรอบ CBVD-5 (<a href="backend/training_archive/cbvd5/README.md"><code>backend/training_archive/cbvd5/</code></a>)</li>
+<li><strong>ยังไม่ได้วัดในคอกไทย</strong> — จะวัดด้วยภาพจากวันดูหน้างานและวันเก็บข้อมูล (ตีกรอบแบบไม่ดูคำตอบของโมเดล)</li>
+</ul>
+<h3 id="ฟเจอรระดบฝง-เดม">5.5 ฟีเจอร์ระดับฝูง (เดิม)</h3>
+<p>ดัชนี CCI (สัดส่วนวัวนอนในซอง), การตรวจความสอดคล้องเซ็นเซอร์–กล้อง (<code>multimodalValidationService.js</code>) และวิเคราะห์ % วัวนอนเทียบ THI (<code>lyingThiAnalysisService.js</code>) ยังอยู่ในระบบ แต่การศึกษาหลายวันพักไว้หลังส่งเปเปอร์</p>
+<hr />
+</section>
+<section id="s6">
+<h2 id="ขอมลและฐานขอมล">🗄️ 6. ข้อมูลและฐานข้อมูล</h2>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">ตาราง / ที่เก็บ</th>
+<th style="text-align: left;">เก็บอะไร</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>tb_sensor_readings</code></td>
+<td style="text-align: left;">อุณหภูมิ/ความชื้นทุก 15 วิ (~241 ไบต์/แถว, ~40 MB/เดือน ต่อกล่อง) · <code>received_at</code> = เวลาที่ server ได้รับ (ค่าที่ค้างในคิวตอนเน็ตหลุดถึงช้าแค่ไหน)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tb_device_heartbeats</code></td>
+<td style="text-align: left;">heartbeat ทุกครั้ง (ทุก 5 นาที): uptime, สัญญาณ Wi-Fi, สาเหตุรีบูต, รุ่นเซ็นเซอร์</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tb_camera_frames</code></td>
+<td style="text-align: left;">ทุกภาพที่ถึง server (รวมภาพที่ server ยุ่ง): ขนาดไฟล์, เวลาถ่าย, เวลารับ</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>cctv_behavior_telemetry</code></td>
+<td style="text-align: left;">ผลกล้องต่อภาพ: จำนวนแต่ละท่า + กรอบวัวทุกตัว (<code>detections</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tb_cows</code></td>
+<td style="text-align: left;">วัวในฟาร์ม: เบอร์หู (<code>tag_id</code>), ชื่อ</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tb_cow_tracking_targets</code></td>
+<td style="text-align: left;">วัวเป้าหมายที่กำลังติดตาม (ภาพที่คลิก, สถานะล่าสุด, 1 ตัวต่อฟาร์ม)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tb_cow_behavior_observations</code></td>
+<td style="text-align: left;">ผลติดตามวัวเป้าหมายทีละภาพ</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tb_camera_sample_audits</code></td>
+<td style="text-align: left;">ผลตรวจภาพแบบไม่ดูคำตอบ (ความแม่นยำจริง)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Storage <code>models</code> / <code>camera-samples</code></td>
+<td style="text-align: left;">ไฟล์โมเดล ONNX / ภาพตัวอย่างรายชั่วโมง + JSON ผลโมเดล</td>
+</tr>
+<tr>
+<td style="text-align: left;">Storage <code>camera-samples/collect/</code></td>
+<td style="text-align: left;">ทุกภาพระหว่างเปิดโหมดเก็บภาพทุกภาพ (<code>tb_devices.collect_until</code>) + JSON ผลโมเดลและเวลาประมวลผล</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>กติกา:</strong> แก้ schema ผ่านไฟล์ใน <code>backend_node/migrations</code> → รันใน Supabase SQL Editor → ตรวจผลแบบอ่านอย่างเดียว</p>
+<hr />
+</section>
+<section id="s7">
+<h2 id="โครงสรางโปรเจกต">📂 7. โครงสร้างโปรเจกต์</h2>
+<pre class="text"><code>testYOLO26/
+├── backend_node/                  # Node.js Express (Render)
+│   ├── app/routes/                # authRouter, camera, farmer + Admin/* (farms, devices, alerts, cowTarget, vision ...)
+│   ├── app/services/              # heat*, forecastService, vision*, cowTracking, cowTargetTracker,
+│   │                              # cowBehaviorTimeline, cameraSamples, farmerCharts, deviceHealth ...
+│   ├── migrations/                # SQL สำหรับ Supabase
+│   └── scripts/                   # test_*.js (เทสต์), eval_counts.js (วัดผลโมเดล),
+│                                  # rehearsal_report.js (รายงานซ้อม อ่านอย่างเดียว), download_collected.js (ดึงภาพที่เก็บ),
+│                                  # free_collected.js (ตรวจสำเนาแล้วลบภาพออกจาก Storage), prepare_annotation_set.js (สุ่มภาพ+ป้ายตั้งต้น YOLO),
+│                                  # export_database.js (ส่งออกฐานข้อมูลเป็น CSV อ่านอย่างเดียว)
+├── frontend/                      # Nuxt 4 (Cloudflare Pages)
+│   └── app/  pages/ components/ composables/ utils/ (browserYolo.ts, farmerCharts.ts ...)
+├── firmware/cowcare_sensor/       # ESP32-S3 firmware (ค่าเน็ต/กล้องใน secrets.h, วิธีต่อ SHT40 ใน README ของโฟลเดอร์)
+├── backend/                       # งาน Python สำหรับฝึกโมเดลเท่านั้น (ไม่มี server Python แล้ว)
+│   ├── app/weights/               # best1.pt, yolo26m.pt (ใช้กับ training_archive/train.py)
+│   ├── ml_lstm/forecast_eval/     # สคริปต์ทดสอบพยากรณ์ย้อนหลัง
+│   └── training_archive/          # ชุดข้อมูลฝึก/ทดสอบโมเดล (Roboflow, CBVD-5 แปลงเป็น YOLO)
+└── docs/                          # PROJECT_PLAN.md (แผน/สถานะ), paper/ (เอกสารเปเปอร์), DEV_SETUP.md</code></pre>
+<hr />
+</section>
+<section id="s8">
+<h2 id="เรมพฒนา">🚀 8. เริ่มพัฒนา</h2>
+<p>ดูคู่มือเต็มที่ <a href="docs/DEV_SETUP.md"><code>docs/DEV_SETUP.md</code></a></p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Backend (พอร์ต 5099) — ใช้ SECRET_KEY ของตัวเอง ห้ามใช้ token จากเครื่องนี้กับเว็บจริง</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> backend_node <span class="kw">&amp;&amp;</span> <span class="fu">cp</span> .env.example .env <span class="kw">&amp;&amp;</span> <span class="ex">npm</span> install <span class="kw">&amp;&amp;</span> <span class="va">PORT</span><span class="op">=</span>5099 <span class="ex">npm</span> start</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Frontend ชี้มาที่ Backend บนเครื่อง</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> frontend <span class="kw">&amp;&amp;</span> <span class="ex">npm</span> install <span class="kw">&amp;&amp;</span> <span class="va">NUXT_PUBLIC_NODE_API_BASE</span><span class="op">=</span>http://localhost:5099/api <span class="ex">npm</span> run dev</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="co"># เทสต์ทั้งหมด</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> f <span class="kw">in</span> backend_node/scripts/test_<span class="pp">*</span>.js<span class="kw">;</span> <span class="cf">do</span> <span class="ex">node</span> <span class="st">&quot;</span><span class="va">$f</span><span class="st">&quot;</span> <span class="kw">||</span> <span class="bu">echo</span> <span class="st">&quot;FAIL </span><span class="va">$f</span><span class="st">&quot;</span><span class="kw">;</span> <span class="cf">done</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co"># รายงานซ้อมกล่อง/กล้อง (อ่านอย่างเดียว) ใส่ช่วงเวลาที่ซ้อมจริง</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="co"># เน็ตบางที่ต่อฐานข้อมูลช้า: ถ้าขึ้น connection timeout ให้ใช้ hotspot มือถือ</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> backend_node/scripts/rehearsal_report.js <span class="at">--device</span> ESP32-S3-01 <span class="at">--from</span> <span class="st">&quot;2026-12-06 09:00&quot;</span> <span class="at">--to</span> <span class="st">&quot;2026-12-06 15:00&quot;</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="co"># YOLO บนโน้ตบุ๊ก (เมื่อ Render ตั้ง VISION_MODE=remote) — เสียบชาร์จ เปิดฝาจอ ต้องมีเน็ต</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="ex">caffeinate</span> <span class="at">-i</span> node backend_node/scripts/local_vision_worker.js        <span class="co"># รันไปเรื่อย ๆ (Ctrl+C หยุด)</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> backend_node/scripts/local_vision_worker.js <span class="at">--once</span>               <span class="co"># ทำคิวที่ค้างแล้วจบ</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="va">VISION_THREADS</span><span class="op">=</span>4 <span class="ex">node</span> backend_node/scripts/bench_vision.js <span class="op">&lt;</span>ภาพ.jpg<span class="op">&gt;</span> 100   <span class="co"># วัดความเร็ว/RAM ของ YOLO บนเครื่องนี้</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="co"># worker บนเครื่อง cloud (Oracle Always Free / Ubuntu 24.04) ทำงาน 24 ชม. แทนโน้ตบุ๊ก (รันซ้ำ = อัปเดตโค้ด)</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> deploy/worker/push_to_server.sh <span class="op">&lt;</span>PUBLIC_IP<span class="op">&gt;</span>                       <span class="co"># คัดลอกโค้ด+โมเดล (ถามก่อนคัดลอก .env) แล้วตั้ง service</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="fu">ssh</span> <span class="at">-i</span> ~/.ssh/cowcare_oracle ubuntu@<span class="op">&lt;</span>PUBLIC_IP<span class="op">&gt;</span> <span class="st">&#39;sudo journalctl -u cowcare-worker -f&#39;</span>   <span class="co"># ดู log</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="co"># ดึงภาพจากโหมดเก็บภาพทุกภาพ แล้วตรวจสำเนาก่อนลบออกจาก Storage (ต้องมี SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY ใน .env)</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> backend_node/scripts/download_collected.js <span class="at">--farm</span> <span class="op">&lt;</span>farm_id<span class="op">&gt;</span> --date 2026-12-06</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> backend_node/scripts/free_collected.js <span class="at">--farm</span> <span class="op">&lt;</span>farm_id<span class="op">&gt;</span> --date 2026-12-06 <span class="at">--backup</span> <span class="op">&lt;</span>สำเนาที่ <span class="dv">2</span><span class="op">&gt;</span>          <span class="co"># ตรวจอย่างเดียว</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> backend_node/scripts/free_collected.js <span class="at">--farm</span> <span class="op">&lt;</span>farm_id<span class="op">&gt;</span> --date 2026-12-06 <span class="at">--backup</span> <span class="op">&lt;</span>สำเนาที่ <span class="dv">2</span><span class="op">&gt;</span> --delete <span class="co"># ลบ (ต้องพิมพ์วันที่ยืนยัน)</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> backend_node/scripts/prepare_annotation_set.js <span class="at">--in</span> backend/training_archive/farm_collect <span class="at">--out</span> /tmp/cowcare_gt <span class="at">--count</span> 120 <span class="at">--seed</span> 20261207 <span class="co"># สุ่มภาพ+YOLO pre-labels</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="co"># ส่งออกฐานข้อมูลเป็น CSV ตารางละไฟล์ (อ่านอย่างเดียว ไม่มีตารางผู้ใช้/คีย์/รหัสผ่าน) ไปใช้เครื่องอื่น เช่น Windows ที่มีการ์ดจอ</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> backend_node/scripts/export_database.js                                       <span class="co"># ทั้งหมด → backend/training_archive/db_export/&lt;เวลา&gt;/</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="ex">node</span> backend_node/scripts/export_database.js <span class="at">--since</span> 2026-12-06 <span class="at">--until</span> 2026-12-07   <span class="co"># เฉพาะช่วงวัน (เวลาไทย)</span></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a><span class="co"># ในโฟลเดอร์ที่ได้มี README.md = คู่มือสำหรับคนรับไฟล์ (ต้นฉบับ docs/DB_EXPORT_GUIDE.md: เปิดด้วย pandas, เวลา UTC, เทรน YOLO บน Windows + CUDA)</span></span></code></pre></div>
+<div class="tbl"><table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;">ตัวแปร (<code>backend_node/.env</code>)</th>
+<th style="text-align: left;">ค่าเริ่มต้น</th>
+<th style="text-align: left;">คำอธิบาย</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>DATABASE_URL</code></td>
+<td style="text-align: left;"><code>postgresql://...</code></td>
+<td style="text-align: left;">Supabase PostgreSQL</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SECRET_KEY</code></td>
+<td style="text-align: left;"><em>(สุ่ม 32 ไบต์)</em></td>
+<td style="text-align: left;">ลงนาม JWT (เครื่องนักพัฒนาสร้างแยกของตัวเอง)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DEVICE_AUTH_MODE</code></td>
+<td style="text-align: left;"><code>warn</code></td>
+<td style="text-align: left;"><code>enforce</code> = บังคับ <code>X-Device-Key</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ENABLE_DAILY_CRON</code></td>
+<td style="text-align: left;"><em>(ว่าง)</em></td>
+<td style="text-align: left;">สรุปรายวัน 20:00 น. รันบน Render หรือเมื่อตั้งเป็น <code>1</code> เท่านั้น</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>YOLO_MODEL_FILE</code></td>
+<td style="text-align: left;"><code>yolo26m_480.onnx</code></td>
+<td style="text-align: left;">ไฟล์โมเดลตรวจจับ</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>VISION_MODE</code></td>
+<td style="text-align: left;"><em>(ว่าง)</em></td>
+<td style="text-align: left;"><code>remote</code> (ตั้งบน Render) = ไม่รัน YOLO บน server เก็บภาพเข้าคิวให้ <code>local_vision_worker.js</code> · ว่าง = รัน YOLO บน server</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>VISION_THREADS</code></td>
+<td style="text-align: left;"><code>1</code> (worker บนโน้ตบุ๊ก <code>4</code>)</td>
+<td style="text-align: left;">จำนวน thread ของ onnxruntime</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CAMERA_INTERVAL_MIN</code></td>
+<td style="text-align: left;"><code>10</code></td>
+<td style="text-align: left;">รอบภาพในเฟิร์มแวร์ (นาที) ใช้เมื่อกล่องไม่ได้ตั้งรอบจากหน้าอุปกรณ์ (ขาดการติดต่อ = ไม่มีภาพใหม่เกิน 4 รอบ อย่างน้อย 5 นาที)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SUPABASE_URL</code> / <code>SUPABASE_SERVICE_ROLE_KEY</code></td>
+<td style="text-align: left;"><em>(ว่าง)</em></td>
+<td style="text-align: left;">Storage ภาพ (server) และสคริปต์ดึง/ลบภาพบนโน้ตบุ๊ก · คีย์สิทธิ์สูงสุด ห้าม commit</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DB_CONNECT_TIMEOUT_MS</code></td>
+<td style="text-align: left;"><code>10000</code></td>
+<td style="text-align: left;">เวลารอต่อฐานข้อมูล (สคริปต์รายงานซ้อมตั้ง 30000 + ลองใหม่ 3 ครั้งเอง)</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+</section>
+<section id="s9">
+<h2 id="เอกสารอางอง">📚 9. เอกสารอ้างอิง</h2>
+<ol type="1">
+<li><strong>NRC (1971).</strong> <em>A Guide to Environmental Research on Animals.</em> National Academy of Sciences. (สมการ THI)</li>
+<li><strong>Sae-tiao, T. et al. (2019).</strong> <em>Temperature-humidity index and heat stress effects on dairy cattle in Thailand.</em> LRRD 31(12).</li>
+<li><strong>Boonkum, W. et al. (2011).</strong> <em>Genetic effects of heat stress on milk yield of Thai Holstein crossbreds.</em> J. Dairy Sci. 94(1), 487–492.</li>
+<li><strong>Boonkum, W. et al. (2024).</strong> <em>Impact of Heat Stress on Milk Yield, Milk Fat-to-Protein Ratio, and Conception Rate in Thai–Holstein Dairy Cattle.</em> Animals 14(20), 3026.</li>
+<li><strong>Duangjinda, M. et al.</strong> <em>ICAR Technical Series No. 23.</em> (เกณฑ์ความเครียดความร้อนในเขตร้อน)</li>
+<li><strong>Igono, M. O. et al. (1992).</strong> <em>Environmental profile and critical temperature effects on milk production of Holstein cows in desert climate.</em> Int. J. Biometeorol. 36, 77–87.</li>
+<li><strong>Penn State Extension.</strong> <em>Heat Stress Abatement Techniques for Dairy Cattle.</em></li>
+<li><strong>Li, K., Fan, D., Wu, H., Zhao, A. (2024).</strong> <em>A new dataset for video-based cow behavior recognition (CBVD-5).</em> Scientific Reports 14, 18702. (ชุดข้อมูลกล้องวงจรปิดในคอก ใช้ฝึก/ทดสอบโมเดลรุ่น 2)</li>
+</ol>
+</section>
+<footer>สร้างจาก README.md ด้วย docs/tools/md_to_html.py</footer>
+</main>
+
+</body>
+</html>

@@ -119,7 +119,9 @@ const RAIL_MIN_OVERHANG = 0.012
 /**
  * เส้นราวกั้นรางอาหาร: rail = { x1, y1, x2, y2 } สัดส่วน 0-1 บนภาพ (จุดบนและจุดล่างของราว) รางอาหารอยู่ฝั่งขวาของเส้น
  * ในคอกไม่มีอาหาร: วัวที่กรอบไม่ยื่นเลยราว "กิน" ไม่ได้ -> เปลี่ยนเป็นยืน (เก็บท่าเดิมไว้ใน model_cls)
- * กรอบที่ยื่นเลยราว = at_rail (ยื่นคอออกไป ยังไม่ใช่หลักฐานว่ากิน: ท่ากินยังมาจากโมเดล)
+ * กรอบที่ยื่นเลยราว = at_rail · "ยืน" ที่ยื่นเลยราว = กิน (rail_feeding, model_cls = ยืน)
+ *   ผู้ใช้ตัดสินใจ 7 ธ.ค. 2569 หน้างาน: โมเดลจับท่ากินที่ราวไม่ได้เลย (วันแรก 0%) จึงใช้ "หัวเกินราว" แทนการกิน
+ *   เป็นกติกาตัวแทน (proxy) ไม่ใช่การยืนยันว่ากินจริง: วัวยื่นหัวไปมอง/ดมตอนรางว่างก็นับด้วย · ท่าที่โมเดลทายยังอยู่ใน model_cls
  * กรอบที่อยู่ฝั่งขวาของราวทั้งกรอบ (นอกคอกเรา เช่น คอกลูกวัว) ไม่แตะและไม่ใส่ at_rail
  * คืนกรอบชุดใหม่ (ไม่แก้ของเดิม) + จำนวนที่ถูกเปลี่ยน + จำนวนที่อยู่ที่ราว
  */
@@ -128,6 +130,7 @@ const applyFeedRail = (detections, rail, imgsz) => {
     const railX = (y) => (dy ? rail.x1 + (rail.x2 - rail.x1) * (y - rail.y1) / dy : rail.x1)
     let reclassified = 0
     let atRail = 0
+    let railFeeding = 0
     const out = detections.map(d => {
         const x = railX((d.y1 + d.y2) / 2 / imgsz)
         // กรอบทั้งกรอบอยู่ฝั่งรางอาหาร/คอกข้าง (เช่น ลูกวัวคอกขวา) = นอกคอกเรา: ไม่แตะ
@@ -138,9 +141,13 @@ const applyFeedRail = (detections, rail, imgsz) => {
             reclassified++
             return { ...d, cls: STANDING, model_cls: FEEDING, at_rail: false }
         }
+        if (d.cls === STANDING && reaches) {
+            railFeeding++
+            return { ...d, cls: FEEDING, model_cls: STANDING, at_rail: true }
+        }
         return { ...d, at_rail: reaches }
     })
-    return { detections: out, reclassified, at_rail: atRail }
+    return { detections: out, reclassified, at_rail: atRail, rail_feeding: railFeeding }
 }
 
 module.exports = { CLASS_NAMES, DETECT_OPTS, RESIZE_MODE, RAIL_MIN_OVERHANG, iou, decodeDetections, summarize, toImageBoxes, applyFeedRail }

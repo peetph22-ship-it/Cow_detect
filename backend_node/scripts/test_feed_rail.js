@@ -1,5 +1,5 @@
 // ทดสอบเส้นราวกั้นรางอาหาร: node backend_node/scripts/test_feed_rail.js
-// "กิน" ที่กรอบไม่ยื่นเลยราว -> ยืน (เก็บ model_cls), กรอบที่ยื่นเลยราว = at_rail, ท่าอื่นไม่ถูกแตะ
+// "กิน" ที่กรอบไม่ยื่นเลยราว -> ยืน, "ยืน" ที่ยื่นเลยราว -> กิน (เก็บ model_cls ทั้งคู่), กรอบที่ยื่นเลยราว = at_rail, ท่าอื่นไม่ถูกแตะ
 const assert = require('assert')
 const { applyFeedRail, summarize, toImageBoxes, CLASS_NAMES, RAIL_MIN_OVERHANG } = require('../app/services/visionPostprocess')
 const { feedRailFor, FEED_RAILS } = require('../app/config/feedRail')
@@ -14,15 +14,22 @@ const dets = [
     box('feeding', 0.30, 0.40, 0.62, 0.60),   // หัวยื่นเลยราว 0.07 -> ยังเป็นกิน, at_rail
     box('feeding', 0.10, 0.40, 0.45, 0.60),   // กลางคอก -> ยืน
     box('feeding', 0.30, 0.40, 0.555, 0.60),  // แตะราวแต่ยื่นไม่ถึงเกณฑ์ -> ยืน
-    box('standing', 0.30, 0.40, 0.70, 0.60),  // ยืนยื่นคอเลยราว: ท่าเดิม แต่นับ at_rail
+    box('standing', 0.30, 0.40, 0.70, 0.60),  // ยืนยื่นหัวเลยราว -> กิน (rail_feeding)
     box('lying down', 0.20, 0.80, 0.50, 1.0), // นอนในคอก: ไม่แตะ
     box('feeding', 0.70, 0.30, 0.90, 0.50)    // ทั้งกรอบอยู่ขวาของราว (คอกข้าง): ไม่แตะ ไม่นับ at_rail
 ]
 const g = applyFeedRail(dets, rail, IMG)
-assert.deepStrictEqual(g.detections.map(d => CLASS_NAMES[d.cls]), ['feeding', 'standing', 'standing', 'standing', 'lying down', 'feeding'])
+assert.deepStrictEqual(g.detections.map(d => CLASS_NAMES[d.cls]), ['feeding', 'standing', 'standing', 'feeding', 'lying down', 'feeding'])
 assert.deepStrictEqual(g.detections.map(d => d.at_rail), [true, false, false, true, false, undefined])
 assert.strictEqual(g.reclassified, 2)
 assert.strictEqual(g.at_rail, 2)
+assert.strictEqual(g.rail_feeding, 1)
+assert.strictEqual(g.detections[3].model_cls, C.standing)
+assert.strictEqual(dets[3].cls, C.standing, 'must not mutate the input')
+// ยืนกลางคอกที่ไม่ถึงราว: คงเป็นยืน
+assert.strictEqual(CLASS_NAMES[applyFeedRail([box('standing', 0.1, 0.4, 0.45, 0.6)], rail, IMG).detections[0].cls], 'standing')
+// ยืนแตะราวแต่ยื่นไม่ถึงเกณฑ์: คงเป็นยืน
+assert.strictEqual(CLASS_NAMES[applyFeedRail([box('standing', 0.3, 0.4, 0.555, 0.6)], rail, IMG).detections[0].cls], 'standing')
 assert.strictEqual(g.detections[1].model_cls, C.feeding)
 assert.strictEqual(g.detections[0].model_cls, undefined)
 assert.strictEqual(dets[1].cls, C.feeding, 'must not mutate the input')
@@ -33,7 +40,7 @@ assert.strictEqual(CLASS_NAMES[edge.detections[0].cls], 'feeding')
 
 // นับใหม่หลังเปลี่ยนท่า + กรอบสัดส่วนพก at_rail / model_cls ไปด้วย
 const s = summarize(g.detections)
-assert.deepStrictEqual(s.counts, { drinking: 0, feeding: 2, lying: 1, standing: 3 })
+assert.deepStrictEqual(s.counts, { drinking: 0, feeding: 3, lying: 1, standing: 2 })
 const b = toImageBoxes(g.detections, IMG)
 assert.strictEqual(b[1].model_cls, 'feeding')
 assert.strictEqual(b[1].at_rail, false)
