@@ -28,8 +28,8 @@ const cowTarget = require('../services/cowTargetTracker')
 const { isCollecting } = require('../services/collectMode')
 const { assignBoxIds } = require('../services/cowIdAssign')
 const { recordFrame } = require('../services/hardwareLog')
-const { applyFeedRail, summarize, toImageBoxes } = require('../services/visionPostprocess')
-const { feedRailFor } = require('../config/feedRail')
+const { applyFeedRail, applyWaterZone, summarize, toImageBoxes } = require('../services/visionPostprocess')
+const { feedRailFor, waterZoneFor } = require('../config/feedRail')
 const feedRailAlign = require('../services/feedRailAlign')
 
 // แปลง error ของ body parser (เช่น รูปเกิน 2MB) ให้ตอบเป็น JSON ที่ firmware อ่านได้
@@ -168,20 +168,34 @@ const gateByFeedRail = async (farmId, result, jpeg, capturedAt) => {
     if (!base || !Array.isArray(result.detections)) return
     let rail = base
     let align = null
+    let m = feedRailAlign.IDENTITY
     try {
-        ({ rail, align } = await feedRailAlign.railFor(farmId, base, jpeg, capturedAt))
+        ({ rail, align, m } = await feedRailAlign.railFor(farmId, base, jpeg, capturedAt))
+        if (m === undefined) m = feedRailAlign.IDENTITY
     } catch (err) {
         align = { status: 'error', last_error: err.message }
+        m = feedRailAlign.IDENTITY
     }
     if (!rail) {
         result.feed_rail = { ...base, applied: false, align }
         return
     }
     const g = applyFeedRail(result.detections, rail, vision.IMGSZ)
-    Object.assign(result, summarize(g.detections), {
-        detections: g.detections,
-        boxes: toImageBoxes(g.detections, vision.IMGSZ),
-        feed_rail: { ...rail, applied: true, at_rail: g.at_rail, reclassified: g.reclassified, rail_feeding: g.rail_feeding, ...(align ? { base, align } : {}) }
+    let detections = g.detections
+    // โซนบ่อน้ำ (7 ธ.ค.): เลื่อนตามกล้องชุดเดียวกับเส้นราว · กล้องขยับเกิน (rail = null) ไม่ถึงตรงนี้
+    const zoneBase = waterZoneFor(farmId)
+    let water = null
+    if (zoneBase) {
+        const zone = feedRailAlign.transformBox(zoneBase, m)
+        const w = applyWaterZone(detections, zone, vision.IMGSZ)
+        detections = w.detections
+        water = { ...zone, water_drinking: w.water_drinking }
+    }
+    Object.assign(result, summarize(detections), {
+        detections,
+        boxes: toImageBoxes(detections, vision.IMGSZ),
+        feed_rail: { ...rail, applied: true, at_rail: g.at_rail, reclassified: g.reclassified, rail_feeding: g.rail_feeding, ...(align ? { base, align } : {}) },
+        ...(water ? { water_zone: water } : {})
     })
 }
 

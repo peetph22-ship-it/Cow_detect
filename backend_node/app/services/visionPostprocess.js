@@ -150,4 +150,33 @@ const applyFeedRail = (detections, rail, imgsz) => {
     return { detections: out, reclassified, at_rail: atRail, rail_feeding: railFeeding }
 }
 
-module.exports = { CLASS_NAMES, DETECT_OPTS, RESIZE_MODE, RAIL_MIN_OVERHANG, iou, decodeDetections, summarize, toImageBoxes, applyFeedRail }
+const DRINKING = CLASS_NAMES.indexOf('drinking')
+// กรอบวัวต้องคลุมโซนบ่อน้ำอย่างน้อยเท่านี้ (สัดส่วนพื้นที่โซน) ถึงนับว่าหัวอยู่ที่บ่อ
+const WATER_MIN_COVER = 0.25
+// เท้าวัว (ขอบล่างกรอบ) ต้องอยู่ระดับฐานบ่อถึงต่ำกว่าไม่เกินเท่านี้: ตัดวัวที่ยืนในซองหลังบ่อ และวัวใกล้กล้องที่เดินผ่าน (ตรวจกับภาพ 7 ธ.ค. 10:53:02, 11:05:47)
+const WATER_FEET_ABOVE = 0.02
+const WATER_FEET_BELOW = 0.2
+
+/**
+ * โซนบ่อน้ำ: zone = { x1, y1, x2, y2 } สัดส่วน 0-1 บนภาพ
+ * "ยืน" ที่กรอบคลุมโซน >= WATER_MIN_COVER และเท้าอยู่ระดับฐานบ่อ (zone.y2 - 0.02 ถึง + 0.2) = ดื่มน้ำ (model_cls = ยืน)
+ * ท่าอื่นไม่แตะ (นอนข้างบ่อ/กินที่ราว)
+ * ผู้ใช้ตัดสินใจ 7 ธ.ค. 2569 หน้างาน · เป็นกติกาตัวแทน: ยืนพักข้างบ่อก็นับด้วย
+ */
+const applyWaterZone = (detections, zone, imgsz) => {
+    const zArea = (zone.x2 - zone.x1) * (zone.y2 - zone.y1)
+    let waterDrinking = 0
+    const out = detections.map(d => {
+        if (d.cls !== STANDING || zArea <= 0) return d
+        const ix = Math.min(d.x2 / imgsz, zone.x2) - Math.max(d.x1 / imgsz, zone.x1)
+        const iy = Math.min(d.y2 / imgsz, zone.y2) - Math.max(d.y1 / imgsz, zone.y1)
+        if (ix <= 0 || iy <= 0 || ix * iy / zArea < WATER_MIN_COVER) return d
+        const feet = d.y2 / imgsz
+        if (feet < zone.y2 - WATER_FEET_ABOVE || feet > zone.y2 + WATER_FEET_BELOW) return d
+        waterDrinking++
+        return { ...d, cls: DRINKING, model_cls: STANDING }
+    })
+    return { detections: out, water_drinking: waterDrinking }
+}
+
+module.exports = { CLASS_NAMES, DETECT_OPTS, RESIZE_MODE, RAIL_MIN_OVERHANG, WATER_MIN_COVER, iou, decodeDetections, summarize, toImageBoxes, applyFeedRail, applyWaterZone }

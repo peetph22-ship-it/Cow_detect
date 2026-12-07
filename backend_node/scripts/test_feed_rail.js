@@ -52,6 +52,31 @@ assert.deepStrictEqual(Object.keys(toImageBoxes([box('standing', 0.1, 0.1, 0.2, 
 const flat = applyFeedRail([box('feeding', 0.1, 0.4, 0.3, 0.6)], { x1: 0.5, y1: 0.5, x2: 0.5, y2: 0.5 }, IMG)
 assert.strictEqual(flat.reclassified, 1)
 
+// โซนบ่อน้ำ: "ยืน" ที่กรอบคลุมโซน >= WATER_MIN_COVER = ดื่มน้ำ, ท่าอื่นไม่แตะ
+const { applyWaterZone, WATER_MIN_COVER } = require('../app/services/visionPostprocess')
+const zone = { x1: 0.1, y1: 0.5, x2: 0.2, y2: 0.6 }
+const wz = applyWaterZone([
+    box('standing', 0.12, 0.45, 0.40, 0.70),   // คลุมทั้งโซนเกือบหมด -> ดื่ม
+    box('standing', 0.19, 0.55, 0.50, 0.80),   // คลุม 5% ของโซน -> ยืน
+    box('lying down', 0.05, 0.50, 0.30, 0.70), // นอนข้างบ่อ -> ไม่แตะ
+    box('feeding', 0.10, 0.50, 0.30, 0.70),    // ไม่ใช่ยืน -> ไม่แตะ
+    box('standing', 0.60, 0.10, 0.80, 0.30),   // ไกลบ่อ -> ยืน
+    box('standing', 0.08, 0.38, 0.25, 0.55),   // ยืนในซองหลังบ่อ (เท้าสูงกว่าฐานบ่อ) -> ยืน
+    box('standing', 0.10, 0.50, 0.60, 0.99)    // ใกล้กล้อง เดินผ่านหน้าบ่อ (เท้าต่ำกว่าบ่อมาก) -> ยืน
+], zone, IMG)
+assert.deepStrictEqual(wz.detections.map(d => CLASS_NAMES[d.cls]), ['drinking', 'standing', 'lying down', 'feeding', 'standing', 'standing', 'standing'])
+assert.strictEqual(wz.water_drinking, 1)
+assert.strictEqual(wz.detections[0].model_cls, C.standing)
+assert.strictEqual(wz.detections[1].model_cls, undefined)
+assert.ok(WATER_MIN_COVER > 0 && WATER_MIN_COVER < 1)
+// กรอบโซนเลื่อนตามกล้อง: เลื่อนอย่างเดียว = กรอบเลื่อนเท่ากัน, ไม่ขยับ = เท่าเดิม
+const A = require('../app/services/feedRailAlign')
+assert.deepStrictEqual(A.transformBox(zone, A.IDENTITY), zone)
+assert.deepStrictEqual(A.transformBox(zone, [1, 0, 0.02, 0, 1, -0.01]), { x1: 0.12, y1: 0.49, x2: 0.22, y2: 0.59 })
+const { waterZoneFor, WATER_ZONES } = require('../app/config/feedRail')
+assert.strictEqual(waterZoneFor('no-such-farm'), null)
+for (const z of Object.values(WATER_ZONES)) assert.ok(z.x1 < z.x2 && z.y1 < z.y2 && z.x1 >= 0 && z.y2 <= 1)
+
 // ค่าตั้งของฟาร์ม: มีเฉพาะฟาร์มที่วัดเส้นแล้ว ทุกค่าอยู่ในช่วง 0-1
 assert.strictEqual(feedRailFor('no-such-farm'), null)
 for (const r of Object.values(FEED_RAILS)) {

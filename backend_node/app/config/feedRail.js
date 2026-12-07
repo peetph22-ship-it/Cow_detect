@@ -10,6 +10,16 @@ const FEED_RAILS = {
     '63e1196a-0a67-479f-8743-2d2e2cafd767': { x1: 0.533, y1: 0.369, x2: 0.537, y2: 1.0 }
 }
 
-const feedRailFor = (farmId) => FEED_RAILS[farmId] || null
+/**
+ * โซนบ่อน้ำ (กรอบสัดส่วน 0-1 บนภาพอ้างอิงเดียวกับเส้นราว ใช้การเลื่อนกล้องชุดเดียวกัน)
+ * วัว "ยืน" ที่กรอบคร่อมโซนนี้ = ดื่มน้ำ (ผู้ใช้สั่งหน้างาน 7 ธ.ค. 2569) · ฟาร์มที่ไม่มีในนี้ = ไม่ใช้
+ */
+const WATER_ZONES = {
+    // สันทราย: บ่อน้ำกลมในแถวซองนอนฝั่งซ้าย วัดจากภาพอ้างอิง 7 ธ.ค. 10:22:29 ขอบบ่อ (232,615) -> (390,735) บนภาพ 1920x1080
+    '63e1196a-0a67-479f-8743-2d2e2cafd767': { x1: 0.121, y1: 0.569, x2: 0.203, y2: 0.681 }
+}
 
-module.exports = { FEED_RAILS, feedRailFor }
+const feedRailFor = (farmId) => FEED_RAILS[farmId] || null
+const waterZoneFor = (farmId) => WATER_ZONES[farmId] || null
+
+module.exports = { FEED_RAILS, WATER_ZONES, feedRailFor, waterZoneFor }

@@ -31,8 +31,8 @@ const IMG = 480
 const { summarize, toImageBoxes, CLASS_NAMES } = require('../app/services/visionPostprocess')
 const C = Object.fromEntries(CLASS_NAMES.map((n, i) => [n, i]))
 const px = (cls, x1, y1, x2, y2) => ({ cls: C[cls], score: 0.7, x1: x1 * IMG, y1: y1 * IMG, x2: x2 * IMG, y2: y2 * IMG })
-// ราวฟาร์มจริงอยู่ราว x = 0.57 ที่กลางภาพ: กรอบแรกยื่นเลยราว กรอบที่สองอยู่กลางคอก
-const DETS = [px('feeding', 0.30, 0.55, 0.66, 0.85), px('feeding', 0.10, 0.50, 0.35, 0.80), px('lying down', 0.40, 0.60, 0.52, 0.75)]
+// ราวฟาร์มจริงอยู่ราว x = 0.53 ที่กลางภาพ: กรอบแรกยื่นเลยราว กรอบที่สองอยู่กลางคอก (ห่างโซนบ่อน้ำ)
+const DETS = [px('feeding', 0.30, 0.55, 0.66, 0.85), px('feeding', 0.25, 0.75, 0.45, 0.98), px('lying down', 0.40, 0.60, 0.52, 0.75)]
 stub('../app/services/visionService', {
     detect: async () => {
         const detections = DETS.map(d => ({ ...d }))

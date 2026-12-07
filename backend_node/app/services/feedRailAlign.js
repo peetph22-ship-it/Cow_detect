@@ -31,6 +31,16 @@ const toNormalized = (m, w, h) => [m[0], m[1] * h / w, m[2] / w, m[3] * w / h, m
 
 const applyPoint = (m, x, y) => [m[0] * x + m[1] * y + m[2], m[3] * x + m[4] * y + m[5]]
 
+/** กรอบบนภาพอ้างอิง -> กรอบบนภาพปัจจุบัน (แปลงทั้ง 4 มุมแล้วเอากรอบที่ครอบ) */
+const transformBox = (box, m) => {
+    const pts = [[box.x1, box.y1], [box.x2, box.y1], [box.x1, box.y2], [box.x2, box.y2]].map(([x, y]) => applyPoint(m, x, y))
+    const r4 = (v) => Math.round(v * 1e4) / 1e4
+    return {
+        x1: r4(Math.min(...pts.map(p => p[0]))), y1: r4(Math.min(...pts.map(p => p[1]))),
+        x2: r4(Math.max(...pts.map(p => p[0]))), y2: r4(Math.max(...pts.map(p => p[1])))
+    }
+}
+
 /** เส้นราวบนภาพอ้างอิง -> เส้นราวบนภาพปัจจุบัน */
 const transformRail = (rail, m) => {
     const [x1, y1] = applyPoint(m, rail.x1, rail.y1)
@@ -222,8 +232,9 @@ const railFor = async (farmId, baseRail, jpeg, capturedAt) => {
         inliers: st.inliers,
         ...(st.last_error ? { last_error: st.last_error } : {})
     }
-    if (st.status === 'moved') return { rail: null, align }
-    return { rail: st.status === 'aligned' ? transformRail(baseRail, st.m) : baseRail, align }
+    if (st.status === 'moved') return { rail: null, align, m: null }
+    const m = st.status === 'aligned' ? st.m : IDENTITY
+    return { rail: st.status === 'aligned' ? transformRail(baseRail, st.m) : baseRail, align, m }
 }
 
 /** สำหรับทดสอบ/สคริปต์: ล้างสถานะในหน่วยความจำ (เช่น หลังเปลี่ยนภาพอ้างอิง) */
@@ -231,6 +242,6 @@ const reset = () => { refs.clear(); states.clear(); pending.clear() }
 
 module.exports = {
     LIMITS, MIN_INLIERS, IDENTITY,
-    toNormalized, transformRail, geometry, describeShift, withinLimits, nextState,
+    toNormalized, transformRail, transformBox, geometry, describeShift, withinLimits, nextState,
     refPath, estimate, railFor, reset
 }

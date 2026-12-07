@@ -68,6 +68,8 @@ const buildSampleJson = (capturedAt, result, imgsz) => ({
     boxes: result.boxes || [],
     // เส้นราวกั้นรางอาหาร (ถ้าฟาร์มนี้ตั้งไว้): at_rail = จำนวนวัวที่ยื่นเลยราว, reclassified = "กิน" ในคอกที่เปลี่ยนเป็นยืน
     ...(result.feed_rail ? { feed_rail: result.feed_rail } : {}),
+    // โซนบ่อน้ำ (7 ธ.ค.): water_drinking = จำนวน "ยืน" ที่เปลี่ยนเป็นดื่มน้ำ
+    ...(result.water_zone ? { water_zone: result.water_zone } : {}),
     ...(result.next_cow_id ? { next_cow_id: result.next_cow_id } : {})
 })
 
