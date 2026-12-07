@@ -152,16 +152,21 @@ const applyFeedRail = (detections, rail, imgsz) => {
 
 const DRINKING = CLASS_NAMES.indexOf('drinking')
 // กรอบวัวต้องคลุมโซนบ่อน้ำอย่างน้อยเท่านี้ (สัดส่วนพื้นที่โซน) ถึงนับว่าหัวอยู่ที่บ่อ
-const WATER_MIN_COVER = 0.25
-// เท้าวัว (ขอบล่างกรอบ) ต้องอยู่ระดับฐานบ่อถึงต่ำกว่าไม่เกินเท่านี้: ตัดวัวที่ยืนในซองหลังบ่อ และวัวใกล้กล้องที่เดินผ่าน (ตรวจกับภาพ 7 ธ.ค. 10:53:02, 11:05:47)
-const WATER_FEET_ABOVE = 0.02
+// ปรับ 7 ธ.ค. 12:2x จากภาพจริงทั้งวัน: วัวขาวที่ดื่มจริง 11:05-11:09 คลุม 0.19-0.40 ยืนหลังบ่อ เท้าสูงกว่าฐานบ่อ 0.05-0.085
+// วัวนอนในซองซ้ายสุด (โมเดลเรียกยืน) คลุม 0.10-0.32 แต่ทั้งตัวอยู่ซ้ายของบ่อ (ขอบซ้ายกรอบ = 0)
+const WATER_MIN_COVER = 0.15
+// เท้าวัว (ขอบล่างกรอบ) ต้องอยู่ระหว่าง zone.y2 - ABOVE ถึง zone.y2 + BELOW: ตัดวัวใกล้กล้องที่เดินผ่าน (10:53:02 เท้าต่ำกว่าบ่อ 0.36)
+const WATER_FEET_ABOVE = 0.1
 const WATER_FEET_BELOW = 0.2
+// ขอบซ้ายกรอบต้องไม่เลยขอบซ้ายบ่อเกินเท่านี้: ตัววัวอยู่ซ้ายของบ่อ = วัวในซองข้างบ่อ ไม่ใช่วัวที่ก้มดื่ม
+const WATER_LEFT_SLACK = 0.02
 
 /**
  * โซนบ่อน้ำ: zone = { x1, y1, x2, y2 } สัดส่วน 0-1 บนภาพ
- * "ยืน" ที่กรอบคลุมโซน >= WATER_MIN_COVER และเท้าอยู่ระดับฐานบ่อ (zone.y2 - 0.02 ถึง + 0.2) = ดื่มน้ำ (model_cls = ยืน)
+ * "ยืน" ที่กรอบคลุมโซน >= WATER_MIN_COVER, ขอบซ้ายกรอบไม่เลยขอบซ้ายบ่อเกิน WATER_LEFT_SLACK
+ * และเท้าอยู่ zone.y2 - 0.1 ถึง + 0.2 = ดื่มน้ำ (model_cls = ยืน)
  * ท่าอื่นไม่แตะ (นอนข้างบ่อ/กินที่ราว)
- * ผู้ใช้ตัดสินใจ 7 ธ.ค. 2569 หน้างาน · เป็นกติกาตัวแทน: ยืนพักข้างบ่อก็นับด้วย
+ * ผู้ใช้ตัดสินใจ 7 ธ.ค. 2569 หน้างาน · เป็นกติกาตัวแทน: ยืนพักข้างบ่อก็นับด้วย · เกณฑ์ตั้งจากกล้องสันทรายตัวเดียว
  */
 const applyWaterZone = (detections, zone, imgsz) => {
     const zArea = (zone.x2 - zone.x1) * (zone.y2 - zone.y1)
@@ -171,6 +176,7 @@ const applyWaterZone = (detections, zone, imgsz) => {
         const ix = Math.min(d.x2 / imgsz, zone.x2) - Math.max(d.x1 / imgsz, zone.x1)
         const iy = Math.min(d.y2 / imgsz, zone.y2) - Math.max(d.y1 / imgsz, zone.y1)
         if (ix <= 0 || iy <= 0 || ix * iy / zArea < WATER_MIN_COVER) return d
+        if (d.x1 / imgsz < zone.x1 - WATER_LEFT_SLACK) return d
         const feet = d.y2 / imgsz
         if (feet < zone.y2 - WATER_FEET_ABOVE || feet > zone.y2 + WATER_FEET_BELOW) return d
         waterDrinking++

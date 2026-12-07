@@ -61,11 +61,13 @@ const wz = applyWaterZone([
     box('lying down', 0.05, 0.50, 0.30, 0.70), // นอนข้างบ่อ -> ไม่แตะ
     box('feeding', 0.10, 0.50, 0.30, 0.70),    // ไม่ใช่ยืน -> ไม่แตะ
     box('standing', 0.60, 0.10, 0.80, 0.30),   // ไกลบ่อ -> ยืน
-    box('standing', 0.08, 0.38, 0.25, 0.55),   // ยืนในซองหลังบ่อ (เท้าสูงกว่าฐานบ่อ) -> ยืน
-    box('standing', 0.10, 0.50, 0.60, 0.99)    // ใกล้กล้อง เดินผ่านหน้าบ่อ (เท้าต่ำกว่าบ่อมาก) -> ยืน
+    box('standing', 0.12, 0.38, 0.32, 0.545),  // ยืนหลังบ่อ ก้มดื่ม เท้าสูงกว่าฐานบ่อ 0.055 (เคสจริง 11:05:47) -> ดื่ม
+    box('standing', 0.10, 0.50, 0.60, 0.99),   // ใกล้กล้อง เดินผ่านหน้าบ่อ (เท้าต่ำกว่าบ่อมาก) -> ยืน
+    box('standing', 0.00, 0.45, 0.13, 0.65),   // ซองซ้ายสุดข้างบ่อ ตัวอยู่ซ้ายของบ่อ (เคสจริง 12:06-12:15) -> ยืน
+    box('standing', 0.12, 0.20, 0.32, 0.48)    // ซองหลังบ่อ ไม่แตะโซน -> ยืน
 ], zone, IMG)
-assert.deepStrictEqual(wz.detections.map(d => CLASS_NAMES[d.cls]), ['drinking', 'standing', 'lying down', 'feeding', 'standing', 'standing', 'standing'])
-assert.strictEqual(wz.water_drinking, 1)
+assert.deepStrictEqual(wz.detections.map(d => CLASS_NAMES[d.cls]), ['drinking', 'standing', 'lying down', 'feeding', 'standing', 'drinking', 'standing', 'standing', 'standing'])
+assert.strictEqual(wz.water_drinking, 2)
 assert.strictEqual(wz.detections[0].model_cls, C.standing)
 assert.strictEqual(wz.detections[1].model_cls, undefined)
 assert.ok(WATER_MIN_COVER > 0 && WATER_MIN_COVER < 1)
