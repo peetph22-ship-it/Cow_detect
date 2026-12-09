@@ -189,6 +189,7 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 <li>สถานะกล่อง/กล้องตามรอบจริง · แยก "กล่องเงียบ" กับ "กล่องออนไลน์แต่เซ็นเซอร์ไม่ส่ง" · การ์ด THI บอกว่าค่าเก่าถ้าเกิน 10 นาที</li>
 <li>ตารางหลักฐานฮาร์ดแวร์ <code>tb_device_heartbeats</code>, <code>tb_camera_frames</code>, คอลัมน์ <code>tb_sensor_readings.received_at</code></li>
 <li>เครื่องมือเทียบผล: <code>compare_video.js</code> (เทียบกับวิดีโอ ตามรอบถ่าย), <code>compare_sensor.js</code> (เทียบกับเครื่องอ้างอิง)</li>
+<li>เทียบบันทึกพฤติกรรมที่คนจดกับตัวติดตาม: <code>compare_target_log.js</code> · <strong>ผลเทียบบันทึกพฤติกรรมวัวเป้าหมาย 7 ธ.ค. (<code>compare_target_log.js</code>, บันทึกคนจด <code>docs/field_data/2026-12-07_TH-102_log.csv</code> + ช่วงติดตามผิดตัว <code>..._windows.csv</code>):</strong> TH-102 "รัก" 35 จุด (ทุก ~10 นาที 11:00–15:00) · ช่วงที่ตัวติดตามตามถูกตัว ระบบ v1 ตรงกับคนจด <strong>14/14</strong> (นอน 12/12, ยืน/ลุก 2/2) · ตัดออกเพราะตามผิดตัว 11 · ยืนยันตัวไม่ได้ 9 (ระบบตอบตรงอยู่ดี 4) · ไม่มีผลระบบ 1 · ยังไม่มีจุดกิน/ดื่มที่ยืนยันตัวได้ → ยังสรุปความแม่นท่ากิน/ดื่มไม่ได้ · ปัญหาหลักคือตัวติดตามสลับตัวเมื่อวัวอื่นมาบัง/วัวเบียดกัน ไม่ใช่ท่าผิด</li>
 <li>ลบโค้ดที่ไม่ใช้ (Python FastAPI เดิม, หน้า Expert ฯลฯ)</li>
 <li>(7 ธ.ค.) หน้าแก้ไขฟาร์มกรอก <strong>ความสูงหลังคา</strong> และ <strong>การระบายอากาศ</strong> ได้แล้ว (เดิมไม่มีช่อง หน้า farm_detail แสดงค่าปลอม 2.7 ม. / สังกะสี / พัดลม เมื่อไม่มีข้อมูล ตอนนี้แสดง "ไม่ระบุ") · ฟาร์มสันทรายให้กรอก ~7.5 ม. (กะด้วยตา) และลมธรรมชาติ</li>
 <li>migration <code>20261121_device_collect_mode.sql</code> และ <code>20261125_hardware_evidence_log.sql</code> <strong>รันแล้ว</strong> (ตรวจแบบอ่านอย่างเดียวแล้ว)</li>
@@ -423,6 +424,10 @@ blockquote { margin: 0; background: var(--accent-soft); border-radius: 10px; pad
 <tr>
 <td>เทียบกับวิดีโอ ตามรอบถ่าย</td>
 <td><code>compare_video.js</code> (+ <code>docs/templates/video_annotation_template.csv</code>)</td>
+</tr>
+<tr>
+<td>เทียบบันทึกพฤติกรรมที่คนจดทุก ~10 นาที กับตัวติดตาม (ตัดช่วงผิดตัว, <code>--method</code> แยก v1/v2)</td>
+<td><code>compare_target_log.js</code> (+ <code>docs/field_data/*_log.csv</code>, <code>*_windows.csv</code>)</td>
 </tr>
 <tr>
 <td>เทียบเซ็นเซอร์กับเครื่องอ้างอิง</td>
