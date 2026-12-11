@@ -6,6 +6,7 @@
  * Usage: node backend_node/scripts/eval_counts.js <DATASET_SPLIT_DIR> [MODEL_PATH]
  *   EVAL_IMGSZ=640 (ค่าเริ่มต้น 480 = ขนาดที่ใช้จริง) ต้องคู่กับไฟล์โมเดลที่ส่งออกที่ขนาดนั้น
  *   EVAL_CONF=0.25 (ค่าเริ่มต้น = ค่าที่ใช้จริง)
+ *   EVAL_DUMP=<dir> เขียนกรอบที่โมเดลทาย (แบบค่าเดิม) เป็นไฟล์ YOLO ต่อภาพ ไว้เปิดดูเทียบเฉลย
  *   DATASET_SPLIT_DIR มี images/ และ labels/ (YOLO format: cls cx cy w h, สัดส่วน 0-1)
  */
 const fs = require('fs')
@@ -22,6 +23,8 @@ if (!dir) {
 }
 const IMG = parseInt(process.env.EVAL_IMGSZ || '480', 10)
 const CONF = Number(process.env.EVAL_CONF || 0.25)
+const DUMP = process.env.EVAL_DUMP || ''
+if (DUMP) fs.mkdirSync(DUMP, { recursive: true })
 // วัวตัวเล็กในภาพ = กรอบเฉลยกว้างไม่ถึง 6% ของเฟรม (จุดที่โมเดลพลาดมากที่สุด)
 const SMALL_W = 0.06
 const LYING = CLASS_NAMES.indexOf('lying down')
@@ -119,6 +122,7 @@ const crossClassDup = (preds, thr = 0.7) => {
             s.matched += m.matched; s.extra += m.extra; s.missed += m.missed; s.wrongPose += m.wrongPose
             gts.forEach((g, j) => { if (g.x2 - g.x1 < SMALL_W) { s.smallGt++; if (m.usedG.has(j)) s.smallHit++ } })
             s.dup += crossClassDup(preds)
+            if (DUMP && k === 0) fs.writeFileSync(path.join(DUMP, f.replace(/\.[^.]+$/, '.txt')), preds.map(p => `${p.cls} ${((p.x1 + p.x2) / 2).toFixed(6)} ${((p.y1 + p.y2) / 2).toFixed(6)} ${(p.x2 - p.x1).toFixed(6)} ${(p.y2 - p.y1).toFixed(6)} ${(+p.score).toFixed(3)}`).join('\n'))
         })
     }
 
