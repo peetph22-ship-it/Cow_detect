@@ -4,6 +4,7 @@
  * อ่านไฟล์ในเครื่องอย่างเดียว ไม่แตะฐานข้อมูลหรือ Storage
  *
  *   node backend_node/scripts/prepare_annotation_set.js --in backend/training_archive/farm_collect --out /tmp/cowcare_gt --count 120 --seed 20261207
+ *   ... --min-gap-sec 90   ภาพที่เลือกต้องห่างกันอย่างน้อย 90 วิ (กันภาพเกือบซ้ำในชุดทดสอบ)
  *
  * ผลลัพธ์ใน --out:
  *   images/<stem>.jpg   ภาพที่สุ่มแบบ Stratified ตามชั่วโมง (ไม่กรองภาพว่างทิ้ง เพื่อไม่ให้ผลประเมิน Precision/Recall ลำเอียง)
@@ -85,7 +86,12 @@ const shuffleDeterministic = (arr, rng) => {
 }
 
 // สุ่มแบบ Stratified ตามชั่วโมงด้วยวิธี Round-robin / Water-filling (ไม่ขึ้นกับลำดับไฟล์ของระบบไฟล์)
-const stratifiedSample = (items, count = DEFAULT_COUNT, seed = DEFAULT_SEED) => {
+// minGapSec > 0: ไม่เลือกภาพที่ห่างจากภาพที่เลือกแล้ว (วันเดียวกัน) น้อยกว่านี้ กันภาพเกือบซ้ำ (ถ่ายทุก 15 วิ)
+const frameSec = (item) => {
+    const h = String(item.hhmmss || '')
+    return /^\d{6}$/.test(h) ? (+h.slice(0, 2)) * 3600 + (+h.slice(2, 4)) * 60 + (+h.slice(4, 6)) : null
+}
+const stratifiedSample = (items, count = DEFAULT_COUNT, seed = DEFAULT_SEED, minGapSec = 0) => {
     const limit = Math.max(0, Math.min(items.length, Number(count) || 0))
     if (!limit) return []
     const sorted = [...items].sort((a, b) => String(a.sortKey || a.relPath || '').localeCompare(String(b.sortKey || b.relPath || '')))
@@ -98,19 +104,25 @@ const stratifiedSample = (items, count = DEFAULT_COUNT, seed = DEFAULT_SEED) => 
     const rng = mulberry32(seed)
     const hours = [...byHour.keys()].sort()
     const queues = hours.map(h => shuffleDeterministic(byHour.get(h), rng))
+    const cursors = queues.map(() => 0)
     const picked = []
-    let cursor = 0
+    const tooClose = (item) => {
+        if (!(minGapSec > 0)) return false
+        const t = frameSec(item)
+        if (t === null) return false
+        return picked.some(p => p.date === item.date && frameSec(p) !== null && Math.abs(frameSec(p) - t) < minGapSec)
+    }
     while (picked.length < limit) {
         let progressed = false
-        for (const q of queues) {
-            if (cursor < q.length) {
-                picked.push(q[cursor])
+        for (let qi = 0; qi < queues.length && picked.length < limit; qi++) {
+            const q = queues[qi]
+            while (cursors[qi] < q.length && tooClose(q[cursors[qi]])) cursors[qi]++
+            if (cursors[qi] < q.length) {
+                picked.push(q[cursors[qi]++])
                 progressed = true
-                if (picked.length >= limit) break
             }
         }
         if (!progressed) break
-        cursor++
     }
     return picked.sort((a, b) => String(a.sortKey || a.relPath || '').localeCompare(String(b.sortKey || b.relPath || '')))
 }
@@ -182,9 +194,9 @@ const assignStems = (items) => {
     })
 }
 
-const prepareAnnotationSet = ({ inDir, outDir, count = DEFAULT_COUNT, seed = DEFAULT_SEED }) => {
+const prepareAnnotationSet = ({ inDir, outDir, count = DEFAULT_COUNT, seed = DEFAULT_SEED, minGapSec = 0 }) => {
     const available = discoverFrames(inDir)
-    const sampled = assignStems(stratifiedSample(available, count, seed))
+    const sampled = assignStems(stratifiedSample(available, count, seed, minGapSec))
     const outRoot = path.resolve(outDir)
     const imgDir = path.join(outRoot, 'images')
     const lblDir = path.join(outRoot, 'labels')
@@ -219,6 +231,7 @@ const prepareAnnotationSet = ({ inDir, outDir, count = DEFAULT_COUNT, seed = DEF
         byHour,
         outDir: outRoot,
         seed: Number(seed),
+        minGapSec: Number(minGapSec) || 0,
         stems: sampled.map(s => s.stem)
     }
 }
@@ -226,7 +239,7 @@ const prepareAnnotationSet = ({ inDir, outDir, count = DEFAULT_COUNT, seed = DEF
 const main = () => {
     const a = parseArgs(process.argv.slice(2))
     if (!a.in || !a.out || a.in === true || a.out === true) {
-        console.log('ใช้: node backend_node/scripts/prepare_annotation_set.js --in <โฟลเดอร์ภาพจาก download_collected.js> --out <โฟลเดอร์ปลายทาง> [--count 120] [--seed 20261207]')
+        console.log('ใช้: node backend_node/scripts/prepare_annotation_set.js --in <โฟลเดอร์ภาพจาก download_collected.js> --out <โฟลเดอร์ปลายทาง> [--count 120] [--seed 20261207] [--min-gap-sec 90]')
         process.exitCode = 1
         return
     }
@@ -234,9 +247,11 @@ const main = () => {
     const seed = a.seed && a.seed !== true ? Number(a.seed) : DEFAULT_SEED
     if (!Number.isFinite(count) || count <= 0) throw new Error('--count ต้องเป็นจำนวนเต็มบวก')
     if (!Number.isFinite(seed)) throw new Error('--seed ต้องเป็นตัวเลข')
+    const minGapSec = a['min-gap-sec'] && a['min-gap-sec'] !== true ? Number(a['min-gap-sec']) : 0
+    if (!Number.isFinite(minGapSec) || minGapSec < 0) throw new Error('--min-gap-sec ต้องเป็นตัวเลข >= 0')
 
-    const res = prepareAnnotationSet({ inDir: String(a.in), outDir: String(a.out), count, seed })
-    console.log(`เตรียมชุดภาพตีกรอบเสร็จแล้ว: เลือก ${res.selected} จาก ${res.totalAvailable} ภาพที่สถานะ ok (seed=${res.seed})`)
+    const res = prepareAnnotationSet({ inDir: String(a.in), outDir: String(a.out), count, seed, minGapSec })
+    console.log(`เตรียมชุดภาพตีกรอบเสร็จแล้ว: เลือก ${res.selected} จาก ${res.totalAvailable} ภาพที่สถานะ ok (seed=${res.seed}, ห่างกันอย่างน้อย ${res.minGapSec} วิ)`)
     console.log(`ปลายทาง: ${res.outDir} (images/, labels/, classes.txt, manifest.csv)`)
     const hours = Object.keys(res.byHour).sort().map(h => `${h}:00=${res.byHour[h]}`).join(', ')
     if (hours) console.log(`กระจายตามชั่วโมง: ${hours}`)

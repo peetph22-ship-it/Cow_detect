@@ -42,6 +42,18 @@ assert.strictEqual(s1.filter(x => x.hour === '08').length, 2, 'hour 08 gives all
 assert.strictEqual(s1.filter(x => x.hour === '09').length, 4, 'remaining quota distributed evenly to hour 09')
 assert.strictEqual(s1.filter(x => x.hour === '10').length, 4, 'remaining quota distributed evenly to hour 10')
 
+// 2b) minGapSec: ภาพที่เลือกต้องห่างกันไม่น้อยกว่าที่กำหนด (วันเดียวกัน)
+const dense = Array.from({ length: 40 }, (_, i) => {
+    const sec = 9 * 3600 + i * 15
+    const hh = String(Math.floor(sec / 3600)).padStart(2, '0'), mm = String(Math.floor(sec / 60) % 60).padStart(2, '0'), ss = String(sec % 60).padStart(2, '0')
+    return { relPath: `d/${hh}${mm}${ss}.jpg`, hour: hh, date: '2026-12-07', hhmmss: `${hh}${mm}${ss}` }
+})
+const gapped = stratifiedSample(dense, 20, 20261207, 90)
+const secs = gapped.map(x => +x.hhmmss.slice(0, 2) * 3600 + +x.hhmmss.slice(2, 4) * 60 + +x.hhmmss.slice(4, 6))
+for (let i = 1; i < secs.length; i++) assert.ok(secs[i] - secs[i - 1] >= 90, 'gap >= 90 s')
+assert.ok(gapped.length >= 5 && gapped.length <= 7, `40 frames over 10 min at 90 s gap -> 5-7 picks, got ${gapped.length}`)
+assert.strictEqual(stratifiedSample(dense, 20, 20261207).length, 20, 'no gap -> count honoured')
+
 // 3) End-to-end: ข้ามวันชื่อไม่ชน, ข้ามไฟล์ status=busy, คงภาพว่าง (total=0 -> .txt เปล่า)
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cowcare_prep_test_'))
 try {
